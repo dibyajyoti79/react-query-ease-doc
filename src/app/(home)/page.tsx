@@ -127,9 +127,9 @@ export default async function HomePage() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }}
       />
-      {/* On wide screens the hero is wider than the column below it: text left, figure right. */}
-      <section className="grid items-center gap-10 lg:w-5xl lg:max-w-[calc(100vw-2rem)] lg:self-center lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]">
-        <div className="flex flex-col items-center gap-5 text-center lg:items-start lg:text-left">
+      {/* From md up: text left, figure right; on wide screens the hero is wider than the column below it. */}
+      <section className="grid items-center gap-8 md:grid-cols-[minmax(0,1fr)_minmax(0,20rem)] lg:w-5xl lg:max-w-[calc(100vw-2rem)] lg:self-center lg:gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]">
+        <div className="flex flex-col items-center gap-5 text-center md:items-start md:text-left">
           <h1 className="text-4xl font-bold tracking-tight text-balance lg:text-5xl">
             API calls in React, with less code
           </h1>
@@ -142,7 +142,7 @@ export default async function HomePage() {
           </Link>
           <CopyCommand command="npm install react-query-ease axios @tanstack/react-query" />
         </div>
-        <div className="mx-auto w-full max-w-sm lg:max-w-none">
+        <div className="mx-auto w-full max-w-sm md:max-w-none">
           <HeroFigure />
         </div>
       </section>
