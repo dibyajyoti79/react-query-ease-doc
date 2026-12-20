@@ -19,7 +19,7 @@ export default async function Page(props: PageProps<'/blog/[slug]'>) {
     headline: post.data.title,
     description: post.data.description,
     datePublished: post.data.date.toISOString(),
-    author: { '@type': 'Organization', name: post.data.author },
+    author: { '@type': 'Person', name: post.data.author, url: post.data.authorUrl },
     image: new URL(`/og/blog/${post.slugs[0]}/image.webp`, siteUrl).href,
     mainEntityOfPage: new URL(post.url, siteUrl).href,
   };
@@ -35,7 +35,10 @@ export default async function Page(props: PageProps<'/blog/[slug]'>) {
       </Link>
       <h1 className="mt-4 text-3xl font-bold text-balance">{post.data.title}</h1>
       <p className="mt-2 text-sm text-fd-muted-foreground">
-        {post.data.author} · {formatDate(post.data.date)}
+        <a href={post.data.authorUrl} rel="author" className="underline">
+          {post.data.author}
+        </a>{' '}
+        · {formatDate(post.data.date)}
       </p>
       <InlineTOC items={toc} className="mt-6" />
       <div className="prose mt-8">
@@ -54,14 +57,14 @@ export async function generateMetadata(props: PageProps<'/blog/[slug]'>): Promis
   const post = blogSource.getPage([slug]);
   if (!post) notFound();
 
-  const { title, description, author, date } = post.data;
+  const { title, description, author, authorUrl, date } = post.data;
 
   const images = `/og/blog/${slug}/image.webp`;
 
   return {
     title,
     description,
-    authors: [{ name: author }],
+    authors: [{ name: author, url: authorUrl }],
     alternates: { canonical: post.url },
     openGraph: {
       type: 'article',
@@ -69,7 +72,7 @@ export async function generateMetadata(props: PageProps<'/blog/[slug]'>): Promis
       title,
       description,
       publishedTime: date.toISOString(),
-      authors: [author],
+      authors: [authorUrl],
       url: post.url,
       images,
     },

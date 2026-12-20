@@ -19,6 +19,7 @@ const blog = defineCollections({
   dir: 'content/blog',
   schema: pageSchema.extend({
     author: z.string(),
+    authorUrl: z.url(),
     date: z.coerce.date(),
   }),
 });
