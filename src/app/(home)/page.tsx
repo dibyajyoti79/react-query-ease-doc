@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ServerCodeBlock } from 'fumadocs-ui/components/codeblock.rsc';
 import { Card, Cards } from 'fumadocs-ui/components/card';
@@ -7,7 +8,7 @@ import { Contributors } from '@/components/stats/contributors';
 import { DownloadChart } from '@/components/stats/download-chart';
 import { StatCard } from '@/components/stats/stat-card';
 import { cn } from '@/lib/cn';
-import { packageRepoUrl } from '@/lib/shared';
+import { appDescription, appName, npmUrl, packageRepoUrl, siteUrl } from '@/lib/shared';
 import {
   formatDate,
   getContributors,
@@ -20,6 +21,19 @@ import {
 
 // load the package stats again once an hour
 export const revalidate = 3600;
+
+export const metadata: Metadata = {
+  title: { absolute: `${appName}: typed Axios + React Query API clients` },
+  alternates: { canonical: '/' },
+  openGraph: {
+    type: 'website',
+    siteName: appName,
+    title: appName,
+    description: appDescription,
+    url: '/',
+    locale: 'en_US',
+  },
+};
 
 const example = [
   {
@@ -93,9 +107,25 @@ export default async function HomePage() {
     release && `TanStack Query ${release.peerDependencies['@tanstack/react-query']}`,
     'Types included',
   ].filter(Boolean);
+  const jsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'SoftwareSourceCode',
+    name: appName,
+    description: appDescription,
+    url: siteUrl,
+    codeRepository: packageRepoUrl,
+    programmingLanguage: 'TypeScript',
+    runtimePlatform: 'React',
+    sameAs: [npmUrl, packageRepoUrl],
+    ...(release && { version: release.version, license: release.license }),
+  };
 
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-16 px-4 py-16">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }}
+      />
       <section className="flex flex-col items-center gap-5 text-center">
         <h1 className="text-4xl font-bold tracking-tight text-balance">
           API calls in React, with less code
