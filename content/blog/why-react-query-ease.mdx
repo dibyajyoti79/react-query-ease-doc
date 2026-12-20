@@ -1,89 +1,129 @@
 ---
-title: "Why react-query-ease: the same code, shorter"
-description: What you stop writing when one client handles the HTTP work.
+title: "Why react-query-ease: one refresh, not five"
+description: Who react-query-ease is for, what it saves you, and how it handles token refresh.
 author: react-query-ease team
 date: 2026-12-20
 ---
 
-TanStack Query is very good at caching. It does not make HTTP requests for you. So in each app you write the same things again: a fetch function for every endpoint, cache updates after saving, and token refresh.
+Your page loads five queries. The access token has expired, so all five get a `401` at almost the same time.
 
-## Before
+## The usual fix
+
+Most of us write something like this:
 
 ```ts title="lib/api.ts"
 import axios from "axios";
 
-export const http = axios.create({
-  baseURL: "https://jsonplaceholder.typicode.com",
+export const http = axios.create({ baseURL: "https://api.example.com" });
+
+http.interceptors.request.use((config) => {
+  config.headers.Authorization = `Bearer ${localStorage.getItem("accessToken")}`;
+  return config;
+});
+
+http.interceptors.response.use(undefined, async (error) => {
+  const { config, response } = error;
+  if (response?.status !== 401 || config.retried) throw error;
+  config.retried = true;
+
+  const { data } = await axios.post("https://api.example.com/auth/refresh", {
+    refreshToken: localStorage.getItem("refreshToken"),
+  });
+  localStorage.setItem("accessToken", data.accessToken);
+  localStorage.setItem("refreshToken", data.refreshToken);
+
+  return http(config);
 });
 ```
 
-```ts title="hooks/todos.ts"
-import { useQuery } from "@tanstack/react-query";
-import { http } from "@/lib/api";
+It works when you test it with one request. With five, it refreshes five times, each time with the same refresh token.
 
-type Todo = { id: number; title: string; completed: boolean };
+If your server replaces the refresh token on every use, only the first call is using a fresh one. The other four look like a stolen token being used again. The server may reject them, or end the whole session, and your user has to log in again.
 
-export const useTodos = (page: number) => {
-  const query = useQuery({
-    queryKey: ["todos", { _page: page }],
-    queryFn: ({ signal }) =>
-      http.get<Todo[]>("/todos", { params: { _page: page }, signal }).then((res) => res.data),
-  });
-
-  return {
-    todos: query.data ?? [],
-    isLoadingTodos: query.isLoading,
-    ...query,
-  };
-};
-```
-
-```tsx title="components/todo-list.tsx"
-import { useTodos } from "@/hooks/todos";
-
-const { todos, isLoadingTodos } = useTodos(1);
-```
-
-## After
+## With react-query-ease
 
 ```ts title="lib/api.ts"
-import { createApiClient } from "react-query-ease";
+import { createApiClient, createAuthInterceptor } from "react-query-ease";
 
-export const api = createApiClient({
-  baseURL: "https://jsonplaceholder.typicode.com",
+const baseURL = "https://api.example.com";
+
+// a second client with no token logic, only for the refresh call
+const authApi = createApiClient({ baseURL });
+
+type Tokens = { accessToken: string; refreshToken: string };
+
+const auth = createAuthInterceptor({
+  getAccessToken: () => localStorage.getItem("accessToken"),
+  refreshTokens: () =>
+    authApi.post<Tokens>("/auth/refresh", { refreshToken: localStorage.getItem("refreshToken") }, {}),
+  setTokens: (tokens) => {
+    localStorage.setItem("accessToken", tokens.accessToken);
+    localStorage.setItem("refreshToken", tokens.refreshToken);
+  },
+  onRefreshFailure: () => {
+    localStorage.clear();
+    window.location.assign("/login");
+  },
 });
+
+export const api = createApiClient({ baseURL, configure: auth });
 ```
+
+Now the five requests share one refresh, then all run again with the new token.
+
+It also covers cases that are easy to miss:
+
+- A `401` that arrives after the refresh has finished runs again with the new token, without a second refresh.
+- A refresh that hangs gives up after 30 seconds, so your requests do not wait forever.
+- Several API clients can share the same login.
+- [Streaming replies](/docs/streaming), such as AI chat, use the same token and refresh.
+
+This works inside one browser tab. If many tabs share tokens, let your server accept the same refresh token for a few seconds.
+
+## Day to day
+
+Token refresh you set up once. These help every time you add an endpoint:
 
 ```ts title="hooks/todos.ts"
 import { api } from "@/lib/api";
 
-type Todo = { id: number; title: string; completed: boolean };
+type Todo = { id: number; title: string };
 
-export const useTodos = (page: number) => {
-  const query = api.useQuery<Todo[]>({
+export const useTodos = (page: number) =>
+  api.useQuery<Todo[]>({ url: "/todos", key: ["todos"], params: { page } });
+
+export const useCreateTodo = () =>
+  api.useMutation<Todo, Error, { title: string }>({
     url: "/todos",
-    key: ["todos"],
-    params: { _page: page },
+    keyToInvalidate: ["todos"],
   });
-
-  return {
-    todos: query.data ?? [],
-    isLoadingTodos: query.isLoading,
-    ...query,
-  };
-};
 ```
 
-```tsx title="components/todo-list.tsx"
-import { useTodos } from "@/hooks/todos";
+- **No fetch function per endpoint.** Give a URL and a key.
+- **Cache keys include your params.** Page 1 and page 2 are cached apart.
+- **Old requests are cancelled** when React Query no longer needs them.
+- **Lists load again after you save.** Name the keys in `keyToInvalidate`.
+- **Typed data, variables and errors.**
+- **One set of options.** Axios settings like `timeout` and React Query settings like `staleTime` go in the same object.
+- **Server rendering uses the same definition.** `api.queryOptions()` gives you the key and fetch function for [prefetching](/docs/ssr).
+- **Help for AI coding tools.** An [AI skill](/docs/ai-skill) teaches your assistant how to set it up.
 
-const { todos, isLoadingTodos } = useTodos(1);
-```
+It is still TanStack Query underneath, so the devtools and what you already know carry over.
 
-The page number is added to the cache key for you, and old requests are cancelled for you.
+## Who it is for
 
-## Still TanStack Query
+It fits if you:
 
-Nothing is hidden. Options such as `staleTime` and `enabled` work as before, and so do the devtools.
+- build a React or Next.js app that talks to a REST API
+- sign users in with access and refresh tokens
+- use Axios, or are happy to
+- call more than one API, or show streamed AI replies behind the same login
 
-[Try the quick start](/docs/quick-start).
+It is probably not for you if you:
+
+- sign in with session cookies and have only a few endpoints
+- load data with server actions or tRPC
+- generate your API client from an OpenAPI file
+- want to use `fetch` without Axios
+
+Ready to try it? Start with the [quick start](/docs/quick-start), then add [authentication](/docs/authentication).

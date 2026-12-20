@@ -14,6 +14,7 @@
     "---Reference---",
     "api",
     "migration",
-    "ai-skill"
+    "ai-skill",
+    "external:[llms.txt](/llms.txt)"
   ]
 }
