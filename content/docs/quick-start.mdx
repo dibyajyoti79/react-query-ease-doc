@@ -54,7 +54,6 @@ export type NewTodo = { title: string };
 export const useTodos = () => {
   const query = api.useQuery<Todo[]>({
     url: "/todos",
-    method: "GET",
     key: ["todos"],
   });
 

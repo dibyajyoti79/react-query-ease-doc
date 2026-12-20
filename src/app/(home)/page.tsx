@@ -38,7 +38,6 @@ type User = { id: number; name: string; email: string };
 export const useUsers = () => {
   const query = api.useQuery<User[]>({
     url: "/users",
-    method: "GET",
     key: ["users"],
   });
 

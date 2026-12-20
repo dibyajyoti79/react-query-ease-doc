@@ -21,7 +21,6 @@ type Todo = { id: number; title: string; completed: boolean };
 export const useTodos = () => {
   const query = api.useQuery<Todo[]>({
     url: "/todos",
-    method: "GET",
     key: ["todos"],
   });
 

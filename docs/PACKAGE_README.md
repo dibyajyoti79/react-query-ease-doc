@@ -112,7 +112,6 @@ baseURL: "https://api.example.com",
 const useTodos = () => {
 const query = api.useQuery({
 url: "/todos",
-method: "GET",
 key: ["todos"],
 // All Axios config props (headers, timeout, etc.) and React Query options (staleTime, enabled, etc.) can be passed directly
 });
