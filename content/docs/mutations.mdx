@@ -60,9 +60,19 @@ export function AddTodo() {
 - What you pass to `createTodo` is sent as the request body.
 - `keyToInvalidate` loads matching data again after success. `["todos"]` also matches `["todos", 1]`.
 
+<Callout type="warn">
+  `keyToInvalidate` reads an array as a **list of keys**. For a key with more than one part, add a
+  second pair of brackets: `[["todos", 1]]`. Written as `["todos", 1]`, it loads `["todos"]` and `[1]`
+  again.
+</Callout>
+
 ## Update
 
 Make `url` a function to build it from what you pass in. `body` picks what to send.
+
+`useCreateTodo` needs no `body`, because what you pass in is already what the server should get. Here you
+pass the whole todo: the `id` goes in the URL, and only the `title` is sent. Without `body`, the whole
+todo would be sent.
 
 ```ts title="hooks/todos.ts"
 export const useRenameTodo = () => {
@@ -82,10 +92,31 @@ export const useRenameTodo = () => {
 ```
 
 ```tsx title="components/rename-todo.tsx"
+"use client";
+
 import { useRenameTodo } from "@/hooks/todos";
 
-const { renameTodo, isRenamingTodo } = useRenameTodo();
+type Todo = {
+  id: number;
+  title: string;
+  completed: boolean
+};
+type Props = {
+  todo: Todo
+};
+
+export function RenameTodo({ todo }: Props) {
+  const { renameTodo, isRenamingTodo } = useRenameTodo();
+
+  return (
+    <button disabled={isRenamingTodo} onClick={() => renameTodo({ ...todo, title: "Buy oat milk" })}>
+      Rename
+    </button>
+  );
+}
 ```
+
+For a todo with `id: 1`, a click sends `PATCH /todos/1` with the body `{ "title": "Buy oat milk" }`.
 
 ## Delete
 
@@ -94,7 +125,6 @@ export const useDeleteTodo = () => {
   const mutation = api.useMutation<void, Error, number>({
     url: (id) => `/todos/${id}`,
     method: "DELETE",
-    body: () => undefined, // send no body
     keyToInvalidate: ["todos"],
   });
 
@@ -107,14 +137,30 @@ export const useDeleteTodo = () => {
 ```
 
 ```tsx title="components/delete-todo.tsx"
+"use client";
+
 import { useDeleteTodo } from "@/hooks/todos";
 
-const { deleteTodo, isDeletingTodo } = useDeleteTodo();
+type Props = {
+  id: number
+};
+
+export function DeleteTodo({ id }: Props) {
+  const { deleteTodo, isDeletingTodo } = useDeleteTodo();
+
+  return (
+    <button disabled={isDeletingTodo} onClick={() => deleteTodo(id)}>
+      Delete
+    </button>
+  );
+}
 ```
 
+For `id: 1`, a click sends `DELETE /todos/1`.
+
 <Callout type="warn">
-  A `DELETE` mutation sends what you pass to `deleteTodo` as the body. Add `body: () => undefined` when
-  the id is only needed in the URL.
+  A `DELETE` mutation also sends what you pass to `deleteTodo` as the body. Most servers ignore it. If
+  yours rejects it, add `body: () => undefined`.
 </Callout>
 
 ## Choose what to refetch from the result
@@ -129,9 +175,9 @@ export const useMoveTodo = () => {
   const mutation = api.useMutation<SavedTodo, Error, SavedTodo>({
     url: ({ id }) => `/todos/${id}`,
     method: "PATCH",
-    keyToInvalidate: (todo, input) => [
-      ["todos", input.id],
-      ["lists", todo.listId],
+    keyToInvalidate: (updatedTodo, sentTodo) => [
+      ["todos", sentTodo.id],
+      ["lists", updatedTodo.listId],
     ],
   });
 
@@ -144,10 +190,28 @@ export const useMoveTodo = () => {
 ```
 
 ```tsx title="components/move-todo.tsx"
+"use client";
+
 import { useMoveTodo } from "@/hooks/todos";
 
-const { moveTodo, isMovingTodo } = useMoveTodo();
+type Props = {
+  id: number
+};
+
+export function MoveTodo({ id }: Props) {
+  const { moveTodo, isMovingTodo } = useMoveTodo();
+
+  return (
+    <button disabled={isMovingTodo} onClick={() => moveTodo({ id, listId: 2 })}>
+      Move to list 2
+    </button>
+  );
+}
 ```
+
+For `id: 1`, a click sends `PATCH /todos/1` with the body `{ "id": 1, "listId": 2 }`. When it succeeds,
+`["todos", 1]` and `["lists", 2]` are loaded again. Here `updatedTodo` is the server's response and
+`sentTodo` is what you passed to `moveTodo`.
 
 ## Run code after success or failure
 
@@ -173,5 +237,3 @@ import { useCreateTodoWithLog } from "@/hooks/todos";
 
 const { createTodo, isCreatingTodo } = useCreateTodoWithLog();
 ```
-
-Next: [Authentication](/docs/authentication).

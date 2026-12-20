@@ -58,14 +58,36 @@ export function Todos() {
 
 ## How it works
 
-- Without the second generic, `error` is a plain `Error`.
+- Without the second generic, `error` is a plain `Error`, unless you
+  [register your error type](#set-the-error-type-once).
 - `todosError.response.status` is the HTTP status, such as `404`.
 - `todosError.response.data` is the body your API sent.
 - Mutations work the same way: `api.useMutation<Todo, ApiError, NewTodo>`.
 
-<Callout type="warn">
-  In version 1.0.1, registering `defaultError` with TanStack Query does not change the types of
-  `api.useQuery` and `api.useMutation`. It still works for TanStack's own hooks.
+## Set the error type once
+
+Instead of passing `ApiError` to every hook, tell TanStack Query your error type in one file:
+
+```ts title="lib/react-query.d.ts"
+import type { AxiosError } from "axios";
+
+type ErrorBody = {
+  message: string
+};
+
+declare module "@tanstack/react-query" {
+  interface Register {
+    defaultError: AxiosError<ErrorBody>;
+  }
+}
+```
+
+Now `api.useQuery`, `api.useMutation`, `api.queryOptions` and TanStack's own hooks all type `error`
+with it, so you can leave out the second generic.
+
+<Callout>
+  This needs version 1.1.0 or later. Before that, `api.useQuery` and `api.useMutation` ignore the
+  registered type, so pass it as the second generic instead.
 </Callout>
 
 ## Handle one save in place
@@ -89,8 +111,12 @@ export async function save(create: () => Promise<unknown>) {
 ```
 
 ```ts title="hooks/todos.ts"
+type NewTodo = {
+  title: string
+};
+
 export const useCreateTodo = () => {
-  const mutation = api.useMutation<Todo, ApiError, { title: string }>({
+  const mutation = api.useMutation<Todo, ApiError, NewTodo>({
     url: "/todos",
     method: "POST",
     keyToInvalidate: ["todos"],
@@ -120,5 +146,3 @@ export function AddTodo() {
   );
 }
 ```
-
-Next: [API reference](/docs/api).

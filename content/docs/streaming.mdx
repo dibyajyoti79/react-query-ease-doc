@@ -14,8 +14,12 @@ export const api = createApiClient({
 ```ts title="hooks/chat.ts"
 import { api } from "@/lib/api";
 
+type ChatInput = {
+  prompt: string
+};
+
 export const useChat = () => {
-  const stream = api.useStream<{ prompt: string }>({
+  const stream = api.useStream<ChatInput>({
     url: "/chat",
     method: "POST",
   });
@@ -57,7 +61,8 @@ export function Chat() {
 
 ## How it works
 
-- `ask(input)` sends `input` as the request body.
+- `ask(input)` sends `input` as the request body, so set a `method` such as `POST`. A `GET` stream
+  cannot send a body, and `ask(input)` fails.
 - `reply` is all the text received so far.
 - The stream stops when you call `stopReply()` or leave the page.
 - Streams use your client, so the base URL and token refresh work here too.
@@ -73,6 +78,7 @@ export function Chat() {
 export const useLoggedChat = () => {
   const stream = api.useStream({
     url: "/chat",
+    method: "POST",
     onChunk: (chunk) => console.log(chunk),
     onComplete: () => console.log("Done"),
   });
@@ -104,5 +110,3 @@ export async function printReply() {
   }
 }
 ```
-
-Next: [SSR and prefetching](/docs/ssr).

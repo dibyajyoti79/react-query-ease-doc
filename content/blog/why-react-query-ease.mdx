@@ -59,7 +59,7 @@ type Tokens = {
 const auth = createAuthInterceptor({
   getAccessToken: () => localStorage.getItem("accessToken"),
   refreshTokens: () =>
-    authApi.post<Tokens>("/auth/refresh", { refreshToken: localStorage.getItem("refreshToken") }, {}),
+    authApi.post<Tokens>("/auth/refresh", { refreshToken: localStorage.getItem("refreshToken") }),
   setTokens: (tokens) => {
     localStorage.setItem("accessToken", tokens.accessToken);
     localStorage.setItem("refreshToken", tokens.refreshToken);
@@ -122,13 +122,13 @@ It is still TanStack Query underneath, so the devtools and what you already know
 It fits if you:
 
 - build a React or Next.js app that talks to a REST API
-- sign users in with access and refresh tokens
+- sign users in with access and refresh tokens, or with cookies that need renewing
 - use Axios, or are happy to
 - call more than one API, or show streamed AI replies behind the same login
 
 It is probably not for you if you:
 
-- sign in with session cookies and have only a few endpoints
+- call only a few endpoints, with nothing to refresh
 - load data with server actions or tRPC
 - generate your API client from an OpenAPI file
 - want to use `fetch` without Axios

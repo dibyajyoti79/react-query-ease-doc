@@ -58,7 +58,8 @@ You do not write a fetch function, read `response.data`, or cancel old requests 
 
 - Your app calls a REST or JSON API with more than a few endpoints.
 - You want Axios features, such as interceptors, default headers and timeouts.
-- Your API uses access tokens and refresh tokens.
+- Your API signs users in with tokens or cookies, and you want one place to refresh the login or log
+  out on a `401`.
 
 ## When you may not need it
 

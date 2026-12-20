@@ -114,7 +114,11 @@ export const useSuspenseTodo = (id: number) => {
 
 import { useSuspenseTodo } from "@/hooks/todos";
 
-export function TodoTitle({ id }: { id: number }) {
+type Props = {
+  id: number
+};
+
+export function TodoTitle({ id }: Props) {
   const { todo } = useSuspenseTodo(id);
 
   return <h1>{todo.title}</h1>;
@@ -143,7 +147,11 @@ export const usePrefetchTodo = () => {
 
 import { usePrefetchTodo } from "@/hooks/todos";
 
-export function TodoLink({ id }: { id: number }) {
+type Props = {
+  id: number
+};
+
+export function TodoLink({ id }: Props) {
   const { prefetchTodo } = usePrefetchTodo();
 
   return (
@@ -153,5 +161,3 @@ export function TodoLink({ id }: { id: number }) {
   );
 }
 ```
-
-Next: [Error handling](/docs/error-handling).

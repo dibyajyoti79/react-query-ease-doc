@@ -8,9 +8,6 @@ import { createApiClient, createAuthInterceptor } from "react-query-ease";
 
 const baseURL = "https://api.example.com";
 
-// a second client with no token logic, only for the refresh call
-const authApi = createApiClient({ baseURL });
-
 type Tokens = {
   accessToken: string;
   refreshToken: string
@@ -19,7 +16,11 @@ type Tokens = {
 const auth = createAuthInterceptor({
   getAccessToken: () => localStorage.getItem("accessToken"),
   refreshTokens: () =>
-    authApi.post<Tokens>("/auth/refresh", { refreshToken: localStorage.getItem("refreshToken") }, {}),
+    api.post<Tokens>(
+      "/auth/refresh",
+      { refreshToken: localStorage.getItem("refreshToken") },
+      { skipAuth: true }, // no token, and a 401 here does not start another refresh
+    ),
   setTokens: (tokens) => {
     localStorage.setItem("accessToken", tokens.accessToken);
     localStorage.setItem("refreshToken", tokens.refreshToken);
@@ -37,10 +38,44 @@ Your hooks do not change. They now send `Authorization: Bearer <token>`.
 
 ## How it works
 
-- A request fails with `401`.
-- `refreshTokens` runs. It must return an object with `accessToken`.
+- A request fails with `401`. This is the default, and you can
+  [choose another rule](#choose-when-to-refresh).
+- `refreshTokens` runs. Your server can send any response, as long as this function
+  [returns `accessToken`](#match-your-servers-response).
 - Other requests that fail meanwhile wait for the same refresh.
 - All of them run again with the new token.
+
+## Match your server's response
+
+Your server does not have to use the name `accessToken`. Read its response in `refreshTokens` and
+return the names the interceptor expects.
+
+```ts title="lib/api.ts"
+type ResponseType = {
+  data: {
+    access_token: string;
+    refresh_token: string;
+  };
+};
+
+const auth = createAuthInterceptor({
+  // ...the other options from the first example
+  refreshTokens: async () => {
+    const response = await api.post<ResponseType>(
+      "/auth/refresh",
+      { refresh_token: localStorage.getItem("refreshToken") },
+      { skipAuth: true },
+    );
+
+    return {
+      accessToken: response.data.access_token,
+      refreshToken: response.data.refresh_token,
+    };
+  },
+});
+```
+
+`setTokens` gets the object you return here, not the server's response.
 
 ## Public endpoints
 
@@ -52,6 +87,182 @@ import { api } from "@/lib/api";
 export const login = (email: string, password: string) =>
   api.post("/auth/login", { email, password }, { skipAuth: true });
 ```
+
+Hooks take it too.
+
+```ts title="hooks/plans.ts"
+import { api } from "@/lib/api";
+
+type Plan = {
+  id: number;
+  name: string;
+};
+type ResponseType = Plan[];
+
+export const usePlans = () => {
+  const query = api.useQuery<ResponseType>({
+    key: "plans",
+    url: "/plans",
+    skipAuth: true,
+  });
+
+  return {
+    plans: query.data ?? [],
+    isLoadingPlans: query.isLoading,
+    ...query,
+  };
+};
+```
+
+## Choose when to refresh
+
+By default, every `401` starts a refresh. Use `shouldRefresh` if your server means something else. In
+this example, only a `401` or `403` with the code `TOKEN_EXPIRED` does.
+
+```ts title="lib/api.ts"
+import type { AxiosError } from "axios";
+
+type ErrorBody = {
+  code?: string;
+};
+
+const auth = createAuthInterceptor({
+  // ...the options from the first example
+  shouldRefresh: (error) => {
+    const { status, data } = (error as AxiosError<ErrorBody>).response ?? {};
+    return (status === 401 || status === 403) && data?.code === "TOKEN_EXPIRED";
+  },
+});
+```
+
+`shouldRefresh` replaces the default check, so check the status yourself. Every other error goes
+straight to your code.
+
+## Without a refresh token
+
+If your server gives only an access token, leave out `refreshTokens`. A `401` then runs
+`onUnauthorized`, so you can log the user out. When many requests fail at once, it runs one time.
+
+<Callout>This needs version 1.1.0 or later. Before that, `refreshTokens` is required.</Callout>
+
+```ts title="lib/api.ts"
+import { createApiClient, createAuthInterceptor } from "react-query-ease";
+
+const baseURL = "https://api.example.com";
+
+const auth = createAuthInterceptor({
+  getAccessToken: () => localStorage.getItem("accessToken"),
+  onUnauthorized: () => {
+    localStorage.removeItem("accessToken");
+    window.location.assign("/login");
+  },
+});
+
+export const api = createApiClient({ baseURL, configure: auth });
+```
+
+The request still fails with its `401` error. Keep `skipAuth: true` on your login request, so a wrong
+password does not start a redirect.
+
+Your server may also send `401` when the user has no access to a feature. That should not log them
+out. Use `isUnauthorized` to pick the errors that mean the login has ended.
+
+```ts title="lib/api.ts"
+import type { AxiosError } from "axios";
+
+type ErrorBody = {
+  code?: string;
+};
+
+const auth = createAuthInterceptor({
+  // ...getAccessToken and onUnauthorized
+  isUnauthorized: (error) => {
+    const { status, data } = (error as AxiosError<ErrorBody>).response ?? {};
+    return status === 401 && data?.code === "TOKEN_EXPIRED";
+  },
+});
+```
+
+Use whatever field and code your server returns. Without `refreshTokens`, `shouldRefresh` and
+`onRefreshFailure` are ignored.
+
+## HTTP-only cookies
+
+If your server keeps the tokens in HTTP-only cookies, your code never reads or saves them. The browser
+sends them for you, so you only need `withCredentials`. You do not need `configure`.
+
+```ts title="lib/api.ts"
+import { createApiClient } from "react-query-ease";
+
+export const api = createApiClient({
+  baseURL: "https://api.example.com",
+  withCredentials: true, // send cookies to another origin
+});
+```
+
+If your API is on another origin, its CORS settings must allow credentials and name your site's
+origin. On the same origin, you can leave out `withCredentials`.
+
+To act on a `401`, add `createAuthInterceptor` with `cookieAuth: true`. That option stops it from
+attaching tokens, since the browser already sends the cookie.
+
+<Callout>`cookieAuth` needs version 1.1.0 or later.</Callout>
+
+### Redirect to login
+
+Use this to handle an ended login in one place.
+
+```ts title="lib/api.ts"
+import { createApiClient, createAuthInterceptor } from "react-query-ease";
+
+const baseURL = "https://api.example.com";
+
+const auth = createAuthInterceptor({
+  cookieAuth: true,
+  onUnauthorized: () => {
+    window.location.assign("/login");
+  },
+});
+
+export const api = createApiClient({
+  baseURL,
+  withCredentials: true,
+  configure: auth,
+});
+```
+
+Keep `skipAuth: true` on your login request.
+
+### Call a refresh endpoint
+
+Use this if your app has to call the server to renew the cookie. `withCredentials` only sends the
+cookies, so you name your refresh API inside `refreshTokens`. The function returns nothing.
+
+```ts title="lib/api.ts"
+import { createApiClient, createAuthInterceptor } from "react-query-ease";
+
+const baseURL = "https://api.example.com";
+
+const auth = createAuthInterceptor({
+  cookieAuth: true,
+  refreshTokens: async () => {
+    await api.post("/auth/refresh", {}, { skipAuth: true });
+  },
+  onRefreshFailure: () => {
+    window.location.assign("/login");
+  },
+});
+
+export const api = createApiClient({
+  baseURL,
+  withCredentials: true, // send cookies to another origin
+  configure: auth,
+});
+```
+
+When a request fails with `401`, `refreshTokens` calls your refresh API, the server sets a new
+cookie, and the request runs again. Keep `skipAuth: true` on the refresh call. Without it, a `401`
+from the refresh API makes the call wait on itself.
 
 ## Many APIs, one login
 
@@ -68,12 +279,15 @@ export const billingApi = createApiClient({
 
 <TypeTable
   type={{
-    getAccessToken: { type: '() => string', required: true, description: 'Returns the current token. Can be async.' },
-    refreshTokens: { type: '() => Promise<Tokens>', required: true, description: 'Gets new tokens.' },
+    cookieAuth: { type: 'boolean', default: 'false', description: 'The login is kept in cookies, so no token is read or sent. From 1.1.0.' },
+    getAccessToken: { type: '() => string', description: 'Returns the current token. Can be async. Required unless cookieAuth is true.' },
+    refreshTokens: { type: '(context) => Promise<Tokens>', description: 'Gets new tokens, or renews the cookie and returns nothing. context has accessToken, refreshToken and the error. Optional from 1.1.0.' },
     setTokens: { type: '(tokens) => void', description: 'Saves the new tokens.' },
     getRefreshToken: { type: '() => string', description: 'Passed to refreshTokens as context.refreshToken.' },
     onRefreshSuccess: { type: '(tokens) => void', description: 'Runs after a refresh works.' },
     onRefreshFailure: { type: '(error) => void', description: 'Runs when a refresh fails. Log the user out here.' },
+    onUnauthorized: { type: '(error) => void', description: 'Without refreshTokens: runs once when the login has ended. From 1.1.0.' },
+    isUnauthorized: { type: '(error) => boolean', default: 'status is 401', description: 'Without refreshTokens: decides if the login has ended. From 1.1.0.' },
     headerName: { type: 'string', default: '"Authorization"', description: 'Header that carries the token.' },
     formatToken: { type: '(token) => string', default: 'Bearer <token>', description: 'Builds the header value.' },
     shouldRefresh: { type: '(error) => boolean', default: 'status is 401', description: 'Decides if an error needs a refresh.' },
@@ -83,7 +297,7 @@ export const billingApi = createApiClient({
 />
 
 <Callout type="warn">
-  If you refresh through the same client that has `auth`, add `skipAuth: true` to that request.
+  Always add `skipAuth: true` to the refresh request if its client has `auth`.
   Otherwise it can wait on itself.
 </Callout>
 
@@ -91,5 +305,3 @@ export const billingApi = createApiClient({
   The shared refresh works inside one browser tab. If many tabs share tokens, let your server accept
   the same refresh token for a few seconds.
 </Callout>
-
-Next: [Streaming](/docs/streaming).

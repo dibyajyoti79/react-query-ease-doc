@@ -77,11 +77,11 @@ const { todos, isLoadingTodos } = useTodoPage(2);
 ## One item
 
 ```ts title="hooks/todos.ts"
-export const useTodo = (id: number) => {
+export const useTodo = (id: string) => {
   const query = api.useQuery<Todo>({
     url: `/todos/${id}`,
     key: ["todos", id],
-    enabled: id > 0, // wait until there is an id
+    enabled: !!id, // wait until there is an id
   });
 
   return {
@@ -95,7 +95,7 @@ export const useTodo = (id: number) => {
 ```tsx title="components/todo-detail.tsx"
 import { useTodo } from "@/hooks/todos";
 
-const { todo, isLoadingTodo } = useTodo(1);
+const { todo, isLoadingTodo } = useTodo("1");
 ```
 
 ## Change the data before you use it
@@ -166,15 +166,21 @@ Use these in event handlers or other plain code. Each one returns the response b
 ```ts title="lib/todos.ts"
 import { api } from "@/lib/api";
 
+type Todo = {
+  id: number;
+  title: string;
+  completed: boolean
+};
+type ResponseType = Todo;
+
 export async function copyTodo(id: number) {
-  const todo = await api.get<{ title: string }>(`/todos/${id}`);
-  await api.post("/todos", { title: todo.title }, {});
+  const todo = await api.get<ResponseType>(`/todos/${id}`);
+  await api.post("/todos", { title: todo.title });
 }
 ```
 
 <Callout type="warn">
-  With two arguments, the second one is the **config**, not the body. `api.post(url, { title })` sends
-  no body. Pass three arguments, `api.post(url, body, {})`, or use `api.post(url, { data: body })`.
+  `post`, `put` and `patch` take `(url, body, config)`, and `config` is optional. If there's no body
+  but you need a config, pass `{}` as the body. This needs version 2.0.0 or later. Before that,
+  `api.post(url, body)` sends no body.
 </Callout>
-
-Next: [Mutations](/docs/mutations).

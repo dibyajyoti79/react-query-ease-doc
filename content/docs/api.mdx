@@ -24,7 +24,7 @@ Takes any [Axios config](https://axios-http.com/docs/req_config), such as `baseU
 | `useStream(options)` | Streams text. |
 | `queryOptions(options)` | Key and fetch function for TanStack Query. |
 | `get`, `delete` | `(url, config)`. Returns the response body. |
-| `post`, `put`, `patch` | `(url, data, config)` or `(url, config)`. |
+| `post`, `put`, `patch` | `(url, body, config)`. `body` and `config` are optional. From 2.0.0. |
 | `request(config)` | Any request. |
 | `stream(config)` | Streams without a hook. |
 | `instance` | The Axios instance. |
@@ -38,6 +38,7 @@ Also takes all TanStack Query and Axios options.
     url: { type: 'string', required: true, description: 'Path to call.' },
     key: { type: 'string | QueryKey', required: true, description: 'Name of the data in the cache.' },
     method: { type: 'string', default: '"GET"', description: 'HTTP method.' },
+    skipAuth: { type: 'boolean', default: 'false', description: 'Sends no token, and a 401 starts no refresh.' },
     paramsInKey: { type: 'boolean', default: 'true', description: 'Overrides the client setting.' },
     axios: { type: 'AxiosRequestConfig', description: 'Added last. For Axios options with the same name as a query option.' },
   }}
@@ -50,10 +51,67 @@ Also takes all TanStack Query and Axios options.
     url: { type: 'string | (input) => string', required: true, description: 'Path to call.' },
     method: { type: 'string', default: '"POST"', description: 'HTTP method.' },
     body: { type: '(input) => unknown', description: 'Builds the body. Without it, the input is sent.' },
-    keyToInvalidate: { type: 'keys | (data, input) => keys', description: 'Data to load again after success.' },
+    skipAuth: { type: 'boolean', default: 'false', description: 'Sends no token, and a 401 starts no refresh.' },
+    keyToInvalidate: { type: 'keys | (data, input) => keys', description: 'Data to load again after success. An array is a list of keys, so write [["todos", 1]] for one key with two parts.' },
     axios: { type: 'AxiosRequestConfig', description: 'Added last.' },
   }}
 />
+
+## TanStack Query options
+
+`useQuery` and `useMutation` accept every TanStack Query option, such as `enabled`, `select`, `retry`
+or `onMutate`, except the ones built for you:
+
+| TanStack Query | Here |
+| --- | --- |
+| `queryKey` | Set `key`. |
+| `queryFn` | Built from `url` and the Axios options. |
+| `mutationFn` | Built from `url`, `method` and `body`. |
+
+- `keyToInvalidate` runs after your `onSuccess`. If `onSuccess` throws, nothing is invalidated.
+- `useQuery` and `useMutation` take no `queryClient` argument. They use the one from your provider.
+
+### Other TanStack hooks
+
+For `useSuspenseQuery`, `useQueries` and prefetching, pass them `api.queryOptions`. See [SSR](/docs/ssr).
+
+For infinite queries, use `useInfiniteQuery` with `api.get`. `api.queryOptions` does not pass
+`pageParam` to the request.
+
+```ts title="hooks/todos.ts"
+import { useInfiniteQuery } from "@tanstack/react-query";
+import { api } from "@/lib/api";
+
+type Todo = {
+  id: number;
+  title: string;
+  completed: boolean
+};
+type ResponseType = Todo[];
+
+export const useInfiniteTodos = () => {
+  const query = useInfiniteQuery({
+    queryKey: ["todos", "infinite"],
+    queryFn: ({ pageParam, signal }) =>
+      api.get<ResponseType>("/todos", { params: { _page: pageParam }, signal }),
+    initialPageParam: 1,
+    getNextPageParam: (lastPage, _pages, lastPageParam) =>
+      lastPage.length ? lastPageParam + 1 : undefined,
+  });
+
+  return {
+    todoPages: query.data?.pages ?? [],
+    isLoadingTodos: query.isLoading,
+    ...query,
+  };
+};
+```
+
+```tsx title="components/todo-feed.tsx"
+import { useInfiniteTodos } from "@/hooks/todos";
+
+const { todoPages, isLoadingTodos, fetchNextPage, hasNextPage } = useInfiniteTodos();
+```
 
 ## useStream
 

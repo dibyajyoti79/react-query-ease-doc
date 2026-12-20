@@ -69,7 +69,7 @@ type Tokens = {
 const auth = createAuthInterceptor({
   getAccessToken: () => readToken("accessToken"),
   refreshTokens: () =>
-    authApi.post<Tokens>("/auth/refresh", { refreshToken: readToken("refreshToken") }, {}),
+    authApi.post<Tokens>("/auth/refresh", { refreshToken: readToken("refreshToken") }),
   setTokens: (tokens) => {
     localStorage.setItem("accessToken", tokens.accessToken);
     localStorage.setItem("refreshToken", tokens.refreshToken);
