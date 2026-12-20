@@ -6,6 +6,7 @@ import { buttonVariants } from '@/components/ui/button';
 import { CopyCommand } from '@/components/copy-command';
 import { Contributors } from '@/components/stats/contributors';
 import { DownloadChart } from '@/components/stats/download-chart';
+import { HeroFigure } from '@/components/hero-figure';
 import { StatCard } from '@/components/stats/stat-card';
 import { cn } from '@/lib/cn';
 import { appDescription, appName, npmUrl, packageRepoUrl, siteUrl } from '@/lib/shared';
@@ -126,18 +127,24 @@ export default async function HomePage() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }}
       />
-      <section className="flex flex-col items-center gap-5 text-center">
-        <h1 className="text-4xl font-bold tracking-tight text-balance">
-          API calls in React, with less code
-        </h1>
-        <p className="max-w-xl text-fd-muted-foreground text-pretty">
-          Create one client for your API. Then read data with <code>useQuery</code> and change it
-          with <code>useMutation</code>. Built on Axios and TanStack Query.
-        </p>
-        <Link href="/docs/quick-start" className={cn(buttonVariants({ variant: 'primary' }), 'px-5 py-2')}>
-          Get started
-        </Link>
-        <CopyCommand command="npm install react-query-ease axios @tanstack/react-query" />
+      {/* On wide screens the hero is wider than the column below it: text left, figure right. */}
+      <section className="grid items-center gap-10 lg:w-5xl lg:max-w-[calc(100vw-2rem)] lg:self-center lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]">
+        <div className="flex flex-col items-center gap-5 text-center lg:items-start lg:text-left">
+          <h1 className="text-4xl font-bold tracking-tight text-balance lg:text-5xl">
+            API calls in React, with less code
+          </h1>
+          <p className="max-w-xl text-fd-muted-foreground text-pretty">
+            Create one client for your API. Then read data with <code>useQuery</code> and change it
+            with <code>useMutation</code>. Built on Axios and TanStack Query.
+          </p>
+          <Link href="/docs/quick-start" className={cn(buttonVariants({ variant: 'primary' }), 'px-5 py-2')}>
+            Get started
+          </Link>
+          <CopyCommand command="npm install react-query-ease axios @tanstack/react-query" />
+        </div>
+        <div className="mx-auto w-full max-w-sm lg:max-w-none">
+          <HeroFigure />
+        </div>
       </section>
 
       <section className="flex flex-col gap-3">
