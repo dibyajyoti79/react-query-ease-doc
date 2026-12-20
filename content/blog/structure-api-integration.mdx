@@ -1,0 +1,203 @@
+---
+title: How to structure API calls in a React or Next.js app
+description: A small folder layout for your API client, types and hooks, with a todo example.
+author: react-query-ease team
+date: 2026-12-20
+---
+
+API code often starts inside a component. A second component needs the same data, so the URL gets copied. Then the cache key is spelled two ways, and saving a todo no longer updates the list.
+
+The fix is to give each part one place.
+
+## The layout
+
+```text
+src/
+  lib/
+    api/
+      client.ts          # the API client and login tokens
+      types/
+        todo.ts          # what the API sends and accepts
+      hooks/
+        use-todo.ts      # cache keys and hooks for todos
+  components/
+    todo-list.tsx        # what the user sees
+```
+
+Imports go one way: components use hooks, and hooks use the client. Any of them can use the types. A component never needs to know a URL or a cache key.
+
+The examples use [react-query-ease](/docs), a typed wrapper around Axios and TanStack Query. Set up the query provider first, as in the [quick start](/docs/quick-start).
+
+## Types
+
+Describe your data once. If the API changes, you edit this file and TypeScript shows you what else to change.
+
+```ts title="lib/api/types/todo.ts"
+export type Todo = { id: number; title: string; completed: boolean };
+
+export type NewTodo = { title: string };
+```
+
+## The client
+
+This is the only file that knows the server address and where tokens are kept.
+
+```ts title="lib/api/client.ts"
+import { createApiClient, createAuthInterceptor } from "react-query-ease";
+
+const baseURL = "https://api.example.com";
+
+// there is no localStorage on the server
+const isBrowser = typeof window !== "undefined";
+const readToken = (name: string) => (isBrowser ? localStorage.getItem(name) : null);
+
+// a second client with no token logic, only for the refresh call
+const authApi = createApiClient({ baseURL });
+
+type Tokens = { accessToken: string; refreshToken: string };
+
+const auth = createAuthInterceptor({
+  getAccessToken: () => readToken("accessToken"),
+  refreshTokens: () =>
+    authApi.post<Tokens>("/auth/refresh", { refreshToken: readToken("refreshToken") }, {}),
+  setTokens: (tokens) => {
+    localStorage.setItem("accessToken", tokens.accessToken);
+    localStorage.setItem("refreshToken", tokens.refreshToken);
+  },
+  onRefreshFailure: () => {
+    if (!isBrowser) return;
+    localStorage.clear();
+    window.location.assign("/login");
+  },
+});
+
+export const api = createApiClient({ baseURL, configure: auth });
+```
+
+If your API has no login, the file is one call: `createApiClient({ baseURL })`. For how the token refresh works, see [authentication](/docs/authentication).
+
+## Hooks
+
+Keep everything about todos together: the cache keys, then one hook for each action.
+
+```ts title="lib/api/hooks/use-todo.ts"
+import { api } from "@/lib/api/client";
+import type { NewTodo, Todo } from "@/lib/api/types/todo";
+
+export const todoKeys = {
+  all: ["todos"],
+  detail: (id: number) => ["todos", id],
+};
+
+export const useTodos = () => {
+  const query = api.useQuery<Todo[]>({ url: "/todos", key: todoKeys.all });
+
+  return {
+    todos: query.data ?? [],
+    isLoadingTodos: query.isLoading,
+    ...query,
+  };
+};
+
+export const useTodo = (id: number) => {
+  const query = api.useQuery<Todo>({ url: `/todos/${id}`, key: todoKeys.detail(id) });
+
+  return {
+    todo: query.data,
+    isLoadingTodo: query.isLoading,
+    ...query,
+  };
+};
+
+export const useCreateTodo = () => {
+  const mutation = api.useMutation<Todo, Error, NewTodo>({
+    url: "/todos",
+    keyToInvalidate: todoKeys.all, // load the list again after saving
+  });
+
+  return {
+    createTodo: mutation.mutate,
+    isCreatingTodo: mutation.isPending,
+    ...mutation,
+  };
+};
+```
+
+Because every key starts with `"todos"`, invalidating `todoKeys.all` also reloads single todos.
+
+## The component
+
+```tsx title="components/todo-list.tsx"
+"use client";
+
+import { useCreateTodo, useTodos } from "@/lib/api/hooks/use-todo";
+
+export function TodoList() {
+  const { todos, isLoadingTodos } = useTodos();
+  const { createTodo, isCreatingTodo } = useCreateTodo();
+
+  if (isLoadingTodos) return <p>Loading...</p>;
+
+  return (
+    <>
+      <button disabled={isCreatingTodo} onClick={() => createTodo({ title: "Buy milk" })}>
+        Add todo
+      </button>
+      <ul>
+        {todos.map((todo) => (
+          <li key={todo.id}>{todo.title}</li>
+        ))}
+      </ul>
+    </>
+  );
+}
+```
+
+No URL, no key, no token. If an endpoint moves, this file stays the same.
+
+## Adding more
+
+For a new resource, such as users, add two files:
+
+1. `lib/api/types/user.ts` for its data.
+2. `lib/api/hooks/use-user.ts` for its keys and hooks.
+
+For a second backend, add a client in `client.ts`. Pass the same `auth` only if it accepts the same login:
+
+```ts title="lib/api/client.ts"
+export const billingApi = createApiClient({
+  baseURL: "https://billing.example.com",
+  configure: auth,
+});
+```
+
+## Server rendering in Next.js
+
+To load data on the server, the server needs the same key and request as the hook. Define them once with `api.queryOptions`, and let the hook use it. In `use-todo.ts`, replace `useTodos` with:
+
+```ts title="lib/api/hooks/use-todo.ts"
+import { useQuery } from "@tanstack/react-query";
+
+export const todosQuery = () => api.queryOptions<Todo[]>({ url: "/todos", key: todoKeys.all });
+
+export const useTodos = () => {
+  const query = useQuery({ ...todosQuery(), staleTime: 60_000 });
+
+  return {
+    todos: query.data ?? [],
+    isLoadingTodos: query.isLoading,
+    ...query,
+  };
+};
+```
+
+A server page can then call `queryClient.prefetchQuery(todosQuery())`. The full page is in [SSR and prefetching](/docs/ssr).
+
+Two things to remember:
+
+- Do not add `"use client"` to `client.ts` or `use-todo.ts`. Server components need to import them.
+- The server cannot read tokens from `localStorage`. For data behind a login, use a separate server client and pass the cookies or headers yourself.
+
+## When to change it
+
+This layout is enough while each file is easy to read. When `client.ts` grows, move the token code to its own file. When a hooks file grows, split it by action. Keep the same one-way imports and the rest of your app will not notice.

@@ -11,7 +11,7 @@ Your page loads five queries. The access token has expired, so all five get a `4
 
 Most of us write something like this:
 
-```ts title="lib/api.ts"
+```ts title="lib/api/client.ts"
 import axios from "axios";
 
 export const http = axios.create({ baseURL: "https://api.example.com" });
@@ -42,7 +42,7 @@ If your server replaces the refresh token on every use, only the first call is u
 
 ## With react-query-ease
 
-```ts title="lib/api.ts"
+```ts title="lib/api/client.ts"
 import { createApiClient, createAuthInterceptor } from "react-query-ease";
 
 const baseURL = "https://api.example.com";
@@ -84,8 +84,8 @@ This works inside one browser tab. If many tabs share tokens, let your server ac
 
 Token refresh you set up once. These help every time you add an endpoint:
 
-```ts title="hooks/todos.ts"
-import { api } from "@/lib/api";
+```ts title="lib/api/hooks/use-todo.ts"
+import { api } from "@/lib/api/client";
 
 type Todo = { id: number; title: string };
 

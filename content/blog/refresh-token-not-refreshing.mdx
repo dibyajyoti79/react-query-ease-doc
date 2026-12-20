@@ -17,7 +17,7 @@ Open the Network tab in your browser, let the token expire, and watch what happe
 
 The examples use this setup:
 
-```ts title="lib/api.ts"
+```ts title="lib/api/client.ts"
 import axios from "axios";
 
 const baseURL = "https://api.example.com";
@@ -57,7 +57,7 @@ If you call `/auth/refresh` with `http`, a `401` from it runs the interceptor ag
 
 **Fix:** use plain `axios` for the refresh call.
 
-```ts title="lib/api.ts"
+```ts title="lib/api/client.ts"
 const refreshAccessToken = async () => {
   const { data } = await axios.post(`${baseURL}/auth/refresh`, {
     refreshToken: localStorage.getItem("refreshToken"),
@@ -111,7 +111,7 @@ export const http = axios.create({
 
 **Fix:** read the token before every request.
 
-```ts title="lib/api.ts"
+```ts title="lib/api/client.ts"
 http.interceptors.request.use((config) => {
   const token = localStorage.getItem("accessToken");
   if (token) config.headers.Authorization = `Bearer ${token}`;
@@ -125,7 +125,7 @@ Your page loads five queries, and all five get a `401`. Your code refreshes five
 
 **Fix:** start one refresh, and let the other requests wait for it.
 
-```ts title="lib/api.ts"
+```ts title="lib/api/client.ts"
 let refreshing: Promise<void> | null = null;
 
 http.interceptors.response.use(undefined, async (error) => {
@@ -148,7 +148,7 @@ This works inside one browser tab. If many tabs share tokens, let your server ac
 
 [react-query-ease](/docs) handles the waiting, the retry and the new header for you. You tell it how to read, refresh and save your tokens:
 
-```ts title="lib/api.ts"
+```ts title="lib/api/client.ts"
 import { createApiClient, createAuthInterceptor } from "react-query-ease";
 
 const baseURL = "https://api.example.com";

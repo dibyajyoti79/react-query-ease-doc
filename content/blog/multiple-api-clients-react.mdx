@@ -13,7 +13,7 @@ Each one has its own address and settings. Some share your user's login, and som
 
 A client holds the settings for one API. Make one for each, in one file:
 
-```ts title="lib/api.ts"
+```ts title="lib/api/client.ts"
 import { createApiClient } from "react-query-ease";
 
 export const usersApi = createApiClient({
@@ -39,7 +39,7 @@ Avoid one client that switches `baseURL` per request. Timeouts, headers and toke
 
 Your users and billing services accept the same token. Create the auth interceptor **once**, and give it to both:
 
-```ts title="lib/api.ts"
+```ts title="lib/api/client.ts"
 import { createApiClient, createAuthInterceptor } from "react-query-ease";
 
 // no token logic, only for the refresh call
@@ -85,9 +85,9 @@ If you call `createAuthInterceptor` once per client, each client refreshes by it
 
 Some APIs have their own tokens, such as a partner service. Give each login its own interceptor:
 
-```ts title="lib/partner.ts"
+```ts title="lib/api/partner.ts"
 import { createApiClient, createAuthInterceptor } from "react-query-ease";
-import { getPartnerToken, renewPartnerToken } from "@/lib/partner-token";
+import { getPartnerToken, renewPartnerToken } from "@/lib/api/partner-token";
 
 const partnerAuth = createAuthInterceptor({
   getAccessToken: getPartnerToken,
@@ -106,7 +106,7 @@ export const partnerApi = createApiClient({
 
 `configure` gives you the Axios instance. Use it to add your own interceptor next to the shared login:
 
-```ts title="lib/api.ts"
+```ts title="lib/api/client.ts"
 export const billingApi = createApiClient({
   baseURL: "https://billing.example.com",
   configure: (instance) => {
@@ -131,8 +131,8 @@ billingApi.useQuery({ url: "/plans", key: ["plans"] });
 
 One of these can show the other's data. Put the API name first:
 
-```ts title="hooks/billing.ts"
-import { billingApi } from "@/lib/api";
+```ts title="lib/api/hooks/use-billing.ts"
+import { billingApi } from "@/lib/api/client";
 
 export type Invoice = { id: string; total: number };
 
@@ -159,7 +159,7 @@ The wrong line reloads all of your billing data, and nothing warns you.
 
 A change in one API can also reload data from another, because the cache is shared:
 
-```ts title="hooks/billing.ts"
+```ts title="lib/api/hooks/use-billing.ts"
 export const useUpgradePlan = () =>
   billingApi.useMutation<void, Error, { plan: string }>({
     url: "/subscription",
