@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { InlineTOC } from 'fumadocs-ui/components/inline-toc';
 import { getMDXComponents } from '@/components/mdx';
 import { blogSource } from '@/lib/source';
+import { appName, siteUrl } from '@/lib/shared';
 import { formatDate } from '@/lib/stats';
 
 export default async function Page(props: PageProps<'/blog/[slug]'>) {
@@ -12,9 +13,23 @@ export default async function Page(props: PageProps<'/blog/[slug]'>) {
   if (!post) notFound();
 
   const { body: MDX, toc } = await post.data.load();
+  const jsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'BlogPosting',
+    headline: post.data.title,
+    description: post.data.description,
+    datePublished: post.data.date.toISOString(),
+    author: { '@type': 'Organization', name: post.data.author },
+    image: new URL(`/og/blog/${post.slugs[0]}/image.webp`, siteUrl).href,
+    mainEntityOfPage: new URL(post.url, siteUrl).href,
+  };
 
   return (
     <main className="mx-auto w-full max-w-3xl px-4 py-12">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }}
+      />
       <Link href="/blog" className="text-sm text-fd-muted-foreground underline">
         All posts
       </Link>
@@ -39,5 +54,25 @@ export async function generateMetadata(props: PageProps<'/blog/[slug]'>): Promis
   const post = blogSource.getPage([slug]);
   if (!post) notFound();
 
-  return { title: post.data.title, description: post.data.description };
+  const { title, description, author, date } = post.data;
+
+  const images = `/og/blog/${slug}/image.webp`;
+
+  return {
+    title,
+    description,
+    authors: [{ name: author }],
+    alternates: { canonical: post.url },
+    openGraph: {
+      type: 'article',
+      siteName: appName,
+      title,
+      description,
+      publishedTime: date.toISOString(),
+      authors: [author],
+      url: post.url,
+      images,
+    },
+    twitter: { card: 'summary_large_image', title, description, images },
+  };
 }

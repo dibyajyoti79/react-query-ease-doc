@@ -11,6 +11,7 @@ import { formatDate, getReleaseDates } from '@/lib/stats';
 export const metadata: Metadata = {
   title: 'Changelog',
   description: 'What changed in each version of react-query-ease.',
+  alternates: { canonical: '/changelog' },
 };
 
 const processor = unified().use(remarkParse).use(remarkGfm).use(remarkRehype);

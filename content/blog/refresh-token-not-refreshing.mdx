@@ -1,0 +1,180 @@
+---
+title: "Why your refresh token isn't refreshing (and how to fix it)"
+description: Access token not refreshing and requests still return 401? Fix 7 common causes in React apps that use Axios, with code for each.
+author: react-query-ease team
+date: 2026-12-20
+---
+
+Your access token expires. You have a refresh token and code that should use it. But requests still fail with `401`, or your user is sent back to the login page.
+
+Open the Network tab in your browser, let the token expire, and watch what happens. Then find your case below.
+
+| What you see | Check |
+| --- | --- |
+| No refresh request at all | [1](#1-the-interceptor-is-on-a-different-axios-instance), [2](#2-your-server-does-not-send-a-401) |
+| The refresh request fails or never ends | [3](#3-the-refresh-call-goes-through-the-same-interceptor), [4](#4-the-refresh-token-is-not-sent), [7](#7-many-requests-refresh-at-the-same-time) |
+| The refresh works, but requests still fail | [5](#5-the-new-token-is-not-saved), [6](#6-requests-still-send-the-old-token) |
+
+The examples use this setup:
+
+```ts title="lib/api.ts"
+import axios from "axios";
+
+const baseURL = "https://api.example.com";
+
+export const http = axios.create({ baseURL });
+```
+
+## 1. The interceptor is on a different Axios instance
+
+An interceptor only runs for the instance you add it to.
+
+```ts
+// added to the default axios
+axios.interceptors.response.use(undefined, handle401);
+
+// but the request uses your own instance, so handle401 never runs
+http.get("/todos");
+```
+
+**Fix:** add the interceptor to the instance that makes your requests.
+
+```ts
+http.interceptors.response.use(undefined, handle401);
+```
+
+## 2. Your server does not send a 401
+
+Many refresh interceptors only look for `401`. Some servers send `403`, or `200` with an error message in the body.
+
+**Fix:** check the status of the failed request in the Network tab. If you control the server, send `401` for an expired token. If not, match what it sends.
+
+If the Network tab shows `401` but `error.response` is `undefined` in your code, check your CORS settings. When an error response has no CORS headers, the browser hides it from your code.
+
+## 3. The refresh call goes through the same interceptor
+
+If you call `/auth/refresh` with `http`, a `401` from it runs the interceptor again. This can loop, or leave the refresh waiting on itself.
+
+**Fix:** use plain `axios` for the refresh call.
+
+```ts title="lib/api.ts"
+const refreshAccessToken = async () => {
+  const { data } = await axios.post(`${baseURL}/auth/refresh`, {
+    refreshToken: localStorage.getItem("refreshToken"),
+  });
+  localStorage.setItem("accessToken", data.accessToken);
+  localStorage.setItem("refreshToken", data.refreshToken);
+};
+```
+
+## 4. The refresh token is not sent
+
+Look at the request body of the refresh call. A common problem is a wrong name: your server wants `refresh_token` and you send `refreshToken`.
+
+If your refresh token is in a cookie and your API is on another origin, the browser does not send the cookie unless you ask it to:
+
+```ts
+await axios.post(`${baseURL}/auth/refresh`, null, { withCredentials: true });
+```
+
+Your server must also allow credentials in its CORS settings.
+
+## 5. The new token is not saved
+
+Look at the response of the refresh call, and compare the names with your code.
+
+```ts
+// the server returns { "access_token": "...", "refresh_token": "..." }
+localStorage.setItem("accessToken", data.accessToken); // saves "undefined"
+```
+
+**Fix:** use the names your server returns.
+
+```ts
+localStorage.setItem("accessToken", data.access_token);
+localStorage.setItem("refreshToken", data.refresh_token);
+```
+
+Save the new refresh token too. Many servers replace it on every refresh, and the old one stops working.
+
+## 6. Requests still send the old token
+
+This happens when you read the token once, as the app starts:
+
+```ts
+// runs one time, so it never changes
+export const http = axios.create({
+  baseURL,
+  headers: { Authorization: `Bearer ${localStorage.getItem("accessToken")}` },
+});
+```
+
+**Fix:** read the token before every request.
+
+```ts title="lib/api.ts"
+http.interceptors.request.use((config) => {
+  const token = localStorage.getItem("accessToken");
+  if (token) config.headers.Authorization = `Bearer ${token}`;
+  return config;
+});
+```
+
+## 7. Many requests refresh at the same time
+
+Your page loads five queries, and all five get a `401`. Your code refreshes five times with the same refresh token. If your server allows each refresh token only once, the extra calls fail and can end the session.
+
+**Fix:** start one refresh, and let the other requests wait for it.
+
+```ts title="lib/api.ts"
+let refreshing: Promise<void> | null = null;
+
+http.interceptors.response.use(undefined, async (error) => {
+  const { config, response } = error;
+  if (response?.status !== 401 || config.retried) throw error;
+  config.retried = true; // retry each request only once
+
+  refreshing ??= refreshAccessToken().finally(() => {
+    refreshing = null;
+  });
+  await refreshing;
+
+  return http(config);
+});
+```
+
+This works inside one browser tab. If many tabs share tokens, let your server accept the same refresh token for a few seconds.
+
+## Or let the library do it
+
+[react-query-ease](/docs) handles the waiting, the retry and the new header for you. You tell it how to read, refresh and save your tokens:
+
+```ts title="lib/api.ts"
+import { createApiClient, createAuthInterceptor } from "react-query-ease";
+
+const baseURL = "https://api.example.com";
+
+// a second client with no token logic, only for the refresh call
+const authApi = createApiClient({ baseURL });
+
+type Tokens = { accessToken: string; refreshToken: string };
+
+const auth = createAuthInterceptor({
+  getAccessToken: () => localStorage.getItem("accessToken"),
+  refreshTokens: () =>
+    authApi.post<Tokens>("/auth/refresh", { refreshToken: localStorage.getItem("refreshToken") }, {}),
+  setTokens: (tokens) => {
+    localStorage.setItem("accessToken", tokens.accessToken);
+    localStorage.setItem("refreshToken", tokens.refreshToken);
+  },
+  onRefreshFailure: () => {
+    localStorage.clear();
+    window.location.assign("/login");
+  },
+});
+
+export const api = createApiClient({ baseURL, configure: auth });
+```
+
+You still need to get the names right (reasons 4 and 5). `refreshTokens` must return an object with `accessToken`, so rename the fields there if your server uses other names. If your server sends something other than `401`, set `shouldRefresh`.
+
+See [authentication](/docs/authentication) for all the options.

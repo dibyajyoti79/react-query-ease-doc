@@ -6,6 +6,7 @@ import { formatDate } from '@/lib/stats';
 export const metadata: Metadata = {
   title: 'Blog',
   description: 'News and guides about react-query-ease.',
+  alternates: { canonical: '/blog' },
 };
 
 export default function BlogPage() {
