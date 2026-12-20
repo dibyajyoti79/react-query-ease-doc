@@ -1,12 +1,17 @@
 import type { BaseLayoutProps } from 'fumadocs-ui/layouts/shared';
-import { appName, gitConfig } from './shared';
+import { appName, npmUrl, packageRepoUrl } from './shared';
 
 export function baseOptions(): BaseLayoutProps {
   return {
     nav: {
-      // JSX supported
       title: appName,
     },
-    githubUrl: `https://github.com/${gitConfig.user}/${gitConfig.repo}`,
+    links: [
+      { text: 'Docs', url: '/docs', active: 'nested-url' },
+      { text: 'Blog', url: '/blog', active: 'nested-url' },
+      { text: 'Changelog', url: '/changelog' },
+      { text: 'npm', url: npmUrl, external: true },
+    ],
+    githubUrl: packageRepoUrl,
   };
 }
