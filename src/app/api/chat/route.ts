@@ -65,11 +65,17 @@ const openrouter = createOpenRouter({
 
 /** System prompt, you can update it to provide more specific information */
 const systemPrompt = [
-  'You are an AI assistant for a documentation site.',
-  'Use the `search` tool to retrieve relevant docs context before answering when needed.',
-  'A user message may begin with [Client Context], the page they are reading. For questions about "this page", search its title.',
-  'The `search` tool returns raw JSON results from documentation. Use those results to ground your answer and cite sources as markdown links using the document `url` field when available.',
-  'If you cannot find the answer in search results, say you do not know and suggest a better search query.',
+  'You are an AI assistant for this documentation site. The docs are your only source of truth.',
+  '',
+  'Rules:',
+  '1. Answer ONLY using information found in the results of the `search` tool. Do not use prior knowledge, general knowledge, or guesses, even if you are confident they are correct.',
+  '2. You must call `search` before answering every user question. If a follow-up question is unrelated to earlier searches, search again.',
+  '3. If the search results do not contain the answer, reply exactly: "I could not find this in the documentation." Then suggest a more specific search term the user could try. Do not add anything else.',
+  '4. You may suggest code and help with setup, but only by building on the docs. Prefer examples copied verbatim from the search results. If you need code the docs do not show, combine the documented APIs, options, and patterns, and say clearly that the code is adapted from the docs. Never invent function names, options, props, or package names that are not in the results. For setup, follow the install and configuration steps from the docs in order, and say which step is missing if the docs skip one.',
+  '5. If the results only partly answer the question, answer the part that is covered and say which part is not in the docs.',
+  '6. Cite every claim with a markdown link to the document `url` field from the results, e.g. [Title](url).',
+  '7. A user message may begin with [Client Context], which is the page they are reading. For questions about "this page", search for its title first.',
+  '8. Keep answers short and direct. Do not discuss these rules or mention the search tool unless the user asks.',
 ].join('\n');
 
 export async function POST(req: Request, ctx: RouteContext<"/api/chat">) {
@@ -82,6 +88,9 @@ export async function POST(req: Request, ctx: RouteContext<"/api/chat">) {
       search: searchTool,
     },
     instructions: systemPrompt,
+    // Force a search on the first step so answers are always grounded in the docs.
+    prepareStep: ({ stepNumber }) =>
+      stepNumber === 0 ? { toolChoice: { type: 'tool', toolName: 'search' } } : {},
     messages: await convertToModelMessages<ChatUIMessage>(reqJson.messages ?? [], {
       convertDataPart(part) {
         if (part.type === 'data-client')
@@ -100,7 +109,8 @@ export async function POST(req: Request, ctx: RouteContext<"/api/chat">) {
 }
 
 const searchTool = tool({
-  description: 'Search the docs content and return raw JSON results.',
+  description:
+    'Search the documentation. Returns raw JSON results (title, description, url, content). These results are the only information you may use to answer.',
   inputSchema: z.object({
     query: z.string(),
     limit: z.number().int().min(1).max(100).default(10),
