@@ -11,7 +11,7 @@ import { notFound } from 'next/navigation';
 import { getMDXComponents } from '@/components/mdx';
 import type { Metadata } from 'next';
 import { createRelativeLink } from 'fumadocs-ui/mdx';
-import { docsRepoUrl, getPageImageUrl } from '@/lib/shared';
+import { appName, docsRepoUrl, getPageImageUrl } from '@/lib/shared';
 
 export default async function Page(props: PageProps<'/docs/[[...slug]]'>) {
   const params = await props.params;
@@ -55,12 +55,21 @@ export async function generateMetadata(props: PageProps<'/docs/[[...slug]]'>): P
   const page = source.getPage(params.slug);
   if (!page) notFound();
 
+  const { title, description } = page.data;
+  const image = getPageImageUrl(page).url;
+
   return {
-    title: page.data.title,
-    description: page.data.description,
+    title,
+    description,
     alternates: { canonical: page.url },
     openGraph: {
-      images: getPageImageUrl(page).url,
+      type: 'article',
+      siteName: appName,
+      title,
+      description,
+      url: page.url,
+      images: image,
     },
+    twitter: { card: 'summary_large_image', title, description, images: image },
   };
 }

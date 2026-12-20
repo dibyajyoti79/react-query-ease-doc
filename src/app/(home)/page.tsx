@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ServerCodeBlock } from 'fumadocs-ui/components/codeblock.rsc';
 import { Card, Cards } from 'fumadocs-ui/components/card';
@@ -5,9 +6,10 @@ import { buttonVariants } from '@/components/ui/button';
 import { CopyCommand } from '@/components/copy-command';
 import { Contributors } from '@/components/stats/contributors';
 import { DownloadChart } from '@/components/stats/download-chart';
+import { HeroFigure } from '@/components/hero-figure';
 import { StatCard } from '@/components/stats/stat-card';
 import { cn } from '@/lib/cn';
-import { packageRepoUrl } from '@/lib/shared';
+import { appDescription, appName, npmUrl, packageRepoUrl, siteUrl } from '@/lib/shared';
 import {
   formatDate,
   getContributors,
@@ -20,6 +22,19 @@ import {
 
 // load the package stats again once an hour
 export const revalidate = 3600;
+
+export const metadata: Metadata = {
+  title: { absolute: `${appName}: typed Axios + React Query API clients` },
+  alternates: { canonical: '/' },
+  openGraph: {
+    type: 'website',
+    siteName: appName,
+    title: appName,
+    description: appDescription,
+    url: '/',
+    locale: 'en_US',
+  },
+};
 
 const example = [
   {
@@ -93,21 +108,43 @@ export default async function HomePage() {
     release && `TanStack Query ${release.peerDependencies['@tanstack/react-query']}`,
     'Types included',
   ].filter(Boolean);
+  const jsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'SoftwareSourceCode',
+    name: appName,
+    description: appDescription,
+    url: siteUrl,
+    codeRepository: packageRepoUrl,
+    programmingLanguage: 'TypeScript',
+    runtimePlatform: 'React',
+    sameAs: [npmUrl, packageRepoUrl],
+    ...(release && { version: release.version, license: release.license }),
+  };
 
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-16 px-4 py-16">
-      <section className="flex flex-col items-center gap-5 text-center">
-        <h1 className="text-4xl font-bold tracking-tight text-balance">
-          API calls in React, with less code
-        </h1>
-        <p className="max-w-xl text-fd-muted-foreground text-pretty">
-          Create one client for your API. Then read data with <code>useQuery</code> and change it
-          with <code>useMutation</code>. Built on Axios and TanStack Query.
-        </p>
-        <Link href="/docs/quick-start" className={cn(buttonVariants({ variant: 'primary' }), 'px-5 py-2')}>
-          Get started
-        </Link>
-        <CopyCommand command="npm install react-query-ease axios @tanstack/react-query" />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }}
+      />
+      {/* From md up: text left, figure right; on wide screens the hero is wider than the column below it. */}
+      <section className="grid items-center gap-8 md:grid-cols-[minmax(0,1fr)_minmax(0,20rem)] lg:w-5xl lg:max-w-[calc(100vw-2rem)] lg:self-center lg:gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]">
+        <div className="flex flex-col items-center gap-5 text-center md:items-start md:text-left">
+          <h1 className="text-4xl font-bold tracking-tight text-balance lg:text-5xl">
+            API calls in React, with less code
+          </h1>
+          <p className="max-w-xl text-fd-muted-foreground text-pretty">
+            Create one client for your API. Then read data with <code>useQuery</code> and change it
+            with <code>useMutation</code>. Built on Axios and TanStack Query.
+          </p>
+          <Link href="/docs/quick-start" className={cn(buttonVariants({ variant: 'primary' }), 'px-5 py-2')}>
+            Get started
+          </Link>
+          <CopyCommand command="npm install react-query-ease axios @tanstack/react-query" />
+        </div>
+        <div className="mx-auto w-full max-w-sm md:max-w-none">
+          <HeroFigure />
+        </div>
       </section>
 
       <section className="flex flex-col gap-3">

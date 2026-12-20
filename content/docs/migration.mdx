@@ -1,7 +1,24 @@
 ---
-title: Migrating to 1.0
-description: What to change when you move from 0.x.
+title: Migrating
+description: What to change when you move from 0.x to 1.0, and from 1.1 to 1.2.
 ---
+
+## Upgrading to 1.2
+
+`post`, `put` and `patch` now take `(url, body, config)`, like Axios. The second argument is
+always the body, so the old `(url, config)` form no longer works.
+
+| Before | After |
+| --- | --- |
+| `api.post(url, { data: body })` | `api.post(url, body)` |
+| `api.post(url, { data: body, ...config })` | `api.post(url, body, config)` |
+| `api.post(url, config)` | `api.post(url, {}, config)` |
+
+<Callout type="warn">
+  TypeScript does not flag the old form, so search your code for these calls and change them.
+</Callout>
+
+## Upgrading to 1.0
 
 | What changed | What to do |
 | --- | --- |
