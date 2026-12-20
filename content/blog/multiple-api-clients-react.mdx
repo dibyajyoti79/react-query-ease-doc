@@ -1,0 +1,181 @@
+---
+title: "Multiple API clients in React with Axios and React Query"
+description: How to call several APIs from one React app with Axios and React Query, sharing one login and token refresh without cache key clashes.
+author: react-query-ease team
+date: 2026-12-20
+---
+
+Most apps start with one API. Then billing moves to its own service, search gets another, and you add a third-party API for good measure.
+
+Each one has its own address and settings. Some share your user's login, and some must never see it. This guide shows how to set that up with [react-query-ease](/docs), and two cache mistakes to avoid.
+
+## One client per API
+
+A client holds the settings for one API. Make one for each, in one file:
+
+```ts title="lib/api.ts"
+import { createApiClient } from "react-query-ease";
+
+export const usersApi = createApiClient({
+  baseURL: "https://users.example.com",
+});
+
+export const billingApi = createApiClient({
+  baseURL: "https://billing.example.com",
+  timeout: 20_000, // this service is slower
+});
+
+export const weatherApi = createApiClient({
+  baseURL: "https://api.weather.example",
+  headers: { "X-Api-Key": process.env.NEXT_PUBLIC_WEATHER_KEY },
+});
+```
+
+Every client has the same hooks, so only the name tells you which API you call. A key used in the browser is public, so put only public keys here.
+
+Avoid one client that switches `baseURL` per request. Timeouts, headers and token rules then turn into `if` statements in an interceptor.
+
+## Share one login
+
+Your users and billing services accept the same token. Create the auth interceptor **once**, and give it to both:
+
+```ts title="lib/api.ts"
+import { createApiClient, createAuthInterceptor } from "react-query-ease";
+
+// no token logic, only for the refresh call
+const authApi = createApiClient({ baseURL: "https://users.example.com" });
+
+type Tokens = { accessToken: string; refreshToken: string };
+
+const auth = createAuthInterceptor({
+  getAccessToken: () => localStorage.getItem("accessToken"),
+  refreshTokens: () =>
+    authApi.post<Tokens>("/auth/refresh", { refreshToken: localStorage.getItem("refreshToken") }, {}),
+  setTokens: (tokens) => {
+    localStorage.setItem("accessToken", tokens.accessToken);
+    localStorage.setItem("refreshToken", tokens.refreshToken);
+  },
+  onRefreshFailure: () => {
+    localStorage.clear();
+    window.location.assign("/login");
+  },
+});
+
+export const usersApi = createApiClient({
+  baseURL: "https://users.example.com",
+  configure: auth,
+});
+
+export const billingApi = createApiClient({
+  baseURL: "https://billing.example.com",
+  configure: auth,
+});
+
+// third party: no `auth`, so your token is never sent to it
+export const weatherApi = createApiClient({
+  baseURL: "https://api.weather.example",
+});
+```
+
+If both services return `401` at the same time, `refreshTokens` runs once. Then every failed request runs again on its own client, with the new token.
+
+If you call `createAuthInterceptor` once per client, each client refreshes by itself. With refresh tokens that work only once, that can log your user out.
+
+## Separate logins
+
+Some APIs have their own tokens, such as a partner service. Give each login its own interceptor:
+
+```ts title="lib/partner.ts"
+import { createApiClient, createAuthInterceptor } from "react-query-ease";
+import { getPartnerToken, renewPartnerToken } from "@/lib/partner-token";
+
+const partnerAuth = createAuthInterceptor({
+  getAccessToken: getPartnerToken,
+  refreshTokens: async () => ({ accessToken: await renewPartnerToken() }),
+});
+
+export const partnerApi = createApiClient({
+  baseURL: "https://partner.example.com",
+  configure: partnerAuth,
+});
+```
+
+`renewPartnerToken` gets a new token and saves it where `getPartnerToken` reads it. A failed partner refresh does not touch your main login.
+
+## Add something to one client only
+
+`configure` gives you the Axios instance. Use it to add your own interceptor next to the shared login:
+
+```ts title="lib/api.ts"
+export const billingApi = createApiClient({
+  baseURL: "https://billing.example.com",
+  configure: (instance) => {
+    auth(instance);
+    instance.interceptors.request.use((config) => {
+      config.headers["X-Request-Id"] = crypto.randomUUID();
+      return config;
+    });
+  },
+});
+```
+
+## Start every key with the API name
+
+All clients use the same React Query cache. A cache key is made from `key` and `params`, **not** from `baseURL`.
+
+```ts
+// two different APIs, one cache entry
+usersApi.useQuery({ url: "/plans", key: ["plans"] });
+billingApi.useQuery({ url: "/plans", key: ["plans"] });
+```
+
+One of these can show the other's data. Put the API name first:
+
+```ts title="hooks/billing.ts"
+import { billingApi } from "@/lib/api";
+
+export type Invoice = { id: string; total: number };
+
+export const useInvoices = () =>
+  billingApi.useQuery<Invoice[]>({ url: "/invoices", key: ["billing", "invoices"] });
+```
+
+This also lets you reload one service at once:
+
+```ts
+queryClient.invalidateQueries({ queryKey: ["billing"] });
+```
+
+## Wrap long keys in keyToInvalidate
+
+`keyToInvalidate` reads an array as a **list of keys**. So a key with two parts needs a second pair of brackets:
+
+```ts
+keyToInvalidate: ["billing", "invoices"]; // wrong: two keys, "billing" and "invoices"
+keyToInvalidate: [["billing", "invoices"]]; // right: one key
+```
+
+The wrong line reloads all of your billing data, and nothing warns you.
+
+A change in one API can also reload data from another, because the cache is shared:
+
+```ts title="hooks/billing.ts"
+export const useUpgradePlan = () =>
+  billingApi.useMutation<void, Error, { plan: string }>({
+    url: "/subscription",
+    keyToInvalidate: [
+      ["billing", "invoices"],
+      ["users", "me"], // loaded with usersApi
+    ],
+  });
+```
+
+## Checklist
+
+- One client for each API.
+- One `createAuthInterceptor` for each login, not for each client.
+- No auth on third-party clients.
+- The API name first in every `key`.
+- Double brackets in `keyToInvalidate` for keys with more than one part.
+
+Next: [authentication](/docs/authentication) has all the auth options, and [why react-query-ease](/blog/why-react-query-ease) explains the shared refresh.

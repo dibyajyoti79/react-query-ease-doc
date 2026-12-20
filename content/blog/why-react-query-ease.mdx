@@ -75,7 +75,7 @@ It also covers cases that are easy to miss:
 
 - A `401` that arrives after the refresh has finished runs again with the new token, without a second refresh.
 - A refresh that hangs gives up after 30 seconds, so your requests do not wait forever.
-- Several API clients can share the same login.
+- [Several API clients](/blog/multiple-api-clients-react) can share the same login.
 - [Streaming replies](/docs/streaming), such as AI chat, use the same token and refresh.
 
 This works inside one browser tab. If many tabs share tokens, let your server accept the same refresh token for a few seconds.
