@@ -1,13 +1,69 @@
 ---
-title: Hello World
-description: Your first document
+title: Introduction
+description: Call your API from React with less code.
 ---
 
-Welcome to the docs! You can start writing documents in `/content/docs`.
+react-query-ease puts [Axios](https://axios-http.com) and [TanStack Query](https://tanstack.com/query) together. You create one client for your API, then use it as hooks.
 
-## What is Next?
+```ts title="lib/api.ts"
+import { createApiClient } from "react-query-ease";
+
+export const api = createApiClient({
+  baseURL: "https://jsonplaceholder.typicode.com",
+});
+```
+
+```ts title="hooks/todos.ts"
+import { api } from "@/lib/api";
+
+type Todo = { id: number; title: string; completed: boolean };
+
+export const useTodos = () => {
+  const query = api.useQuery<Todo[]>({
+    url: "/todos",
+    method: "GET",
+    key: ["todos"],
+  });
+
+  return {
+    todos: query.data ?? [],
+    isLoadingTodos: query.isLoading,
+    ...query,
+  };
+};
+```
+
+```tsx title="components/todo-list.tsx"
+import { useTodos } from "@/hooks/todos";
+
+const { todos, isLoadingTodos } = useTodos();
+```
+
+You do not write a fetch function, read `response.data`, or cancel old requests yourself.
+
+## What you get
+
+- **One client per API.** Set the base URL once.
+- **Auto refetch.** After you save something, the lists you name are loaded again.
+- **Token refresh.** Many requests can fail with `401` at once. The token is refreshed one time, then they all run again.
+- **Streaming.** Show AI chat replies as they arrive.
+- **SSR and Suspense.** Load data on the server with the same definition you use in the browser.
+- **TypeScript** types are included.
+
+## When to use it
+
+- Your app calls a REST or JSON API with more than a few endpoints.
+- You want Axios features, such as interceptors, default headers and timeouts.
+- Your API uses access tokens and refresh tokens.
+
+## When you may not need it
+
+- Your API has an OpenAPI file. A code generator such as [Orval](https://orval.dev) can write the hooks for you.
+- You call only one or two endpoints. TanStack Query alone is enough.
+- You use GraphQL.
+- You only fetch data on the server. These hooks run in the browser.
 
 <Cards>
-  <Card title="Learn more about Next.js" href="https://nextjs.org/docs" />
-  <Card title="Learn more about Fumadocs" href="https://fumadocs.dev" />
+  <Card title="Installation" href="/docs/installation" description="Add the package to your app." />
+  <Card title="Quick start" href="/docs/quick-start" description="Your first hook in three steps." />
 </Cards>

@@ -1,0 +1,168 @@
+---
+title: Mutations
+description: Create, update and delete data with api.useMutation.
+---
+
+```ts title="lib/api.ts"
+import { createApiClient } from "react-query-ease";
+
+export const api = createApiClient({
+  baseURL: "https://jsonplaceholder.typicode.com",
+});
+```
+
+```ts title="hooks/todos.ts"
+import { api } from "@/lib/api";
+
+type Todo = { id: number; title: string; completed: boolean };
+type NewTodo = { title: string };
+
+export const useCreateTodo = () => {
+  const mutation = api.useMutation<Todo, Error, NewTodo>({
+    url: "/todos",
+    method: "POST",
+    keyToInvalidate: ["todos"],
+  });
+
+  return {
+    createTodo: mutation.mutate,
+    isCreatingTodo: mutation.isPending,
+    ...mutation,
+  };
+};
+```
+
+```tsx title="components/add-todo.tsx"
+"use client";
+
+import { useCreateTodo } from "@/hooks/todos";
+
+export function AddTodo() {
+  const { createTodo, isCreatingTodo } = useCreateTodo();
+
+  return (
+    <button disabled={isCreatingTodo} onClick={() => createTodo({ title: "Buy milk" })}>
+      Add todo
+    </button>
+  );
+}
+```
+
+## How it works
+
+- The method is `POST` unless you set `method`.
+- What you pass to `createTodo` is sent as the request body.
+- `keyToInvalidate` loads matching data again after success. `["todos"]` also matches `["todos", 1]`.
+
+## Update
+
+Make `url` a function to build it from what you pass in. `body` picks what to send.
+
+```ts title="hooks/todos.ts"
+export const useRenameTodo = () => {
+  const mutation = api.useMutation<Todo, Error, Todo>({
+    url: (todo) => `/todos/${todo.id}`,
+    method: "PATCH",
+    body: (todo) => ({ title: todo.title }),
+    keyToInvalidate: ["todos"],
+  });
+
+  return {
+    renameTodo: mutation.mutate,
+    isRenamingTodo: mutation.isPending,
+    ...mutation,
+  };
+};
+```
+
+```tsx title="components/rename-todo.tsx"
+import { useRenameTodo } from "@/hooks/todos";
+
+const { renameTodo, isRenamingTodo } = useRenameTodo();
+```
+
+## Delete
+
+```ts title="hooks/todos.ts"
+export const useDeleteTodo = () => {
+  const mutation = api.useMutation<void, Error, number>({
+    url: (id) => `/todos/${id}`,
+    method: "DELETE",
+    body: () => undefined, // send no body
+    keyToInvalidate: ["todos"],
+  });
+
+  return {
+    deleteTodo: mutation.mutate,
+    isDeletingTodo: mutation.isPending,
+    ...mutation,
+  };
+};
+```
+
+```tsx title="components/delete-todo.tsx"
+import { useDeleteTodo } from "@/hooks/todos";
+
+const { deleteTodo, isDeletingTodo } = useDeleteTodo();
+```
+
+<Callout type="warn">
+  A `DELETE` mutation sends what you pass to `deleteTodo` as the body. Add `body: () => undefined` when
+  the id is only needed in the URL.
+</Callout>
+
+## Choose what to refetch from the result
+
+```ts title="hooks/todos.ts"
+type SavedTodo = { id: number; listId: number };
+
+export const useMoveTodo = () => {
+  const mutation = api.useMutation<SavedTodo, Error, SavedTodo>({
+    url: ({ id }) => `/todos/${id}`,
+    method: "PATCH",
+    keyToInvalidate: (todo, input) => [
+      ["todos", input.id],
+      ["lists", todo.listId],
+    ],
+  });
+
+  return {
+    moveTodo: mutation.mutate,
+    isMovingTodo: mutation.isPending,
+    ...mutation,
+  };
+};
+```
+
+```tsx title="components/move-todo.tsx"
+import { useMoveTodo } from "@/hooks/todos";
+
+const { moveTodo, isMovingTodo } = useMoveTodo();
+```
+
+## Run code after success or failure
+
+```ts title="hooks/todos.ts"
+export const useCreateTodoWithLog = () => {
+  const mutation = api.useMutation<Todo, Error, NewTodo>({
+    url: "/todos",
+    method: "POST",
+    onSuccess: (todo) => console.log("Saved", todo.id),
+    onError: (error) => console.error(error.message),
+  });
+
+  return {
+    createTodo: mutation.mutate,
+    isCreatingTodo: mutation.isPending,
+    ...mutation,
+  };
+};
+```
+
+```tsx title="components/add-todo.tsx"
+import { useCreateTodoWithLog } from "@/hooks/todos";
+
+const { createTodo, isCreatingTodo } = useCreateTodoWithLog();
+```
+
+Next: [Authentication](/docs/authentication).

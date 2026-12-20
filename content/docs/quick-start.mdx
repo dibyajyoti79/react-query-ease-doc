@@ -1,0 +1,119 @@
+---
+title: Quick start
+description: Show a list and add to it, in three steps.
+---
+
+<Steps>
+<Step>
+
+### Create a client
+
+A client holds the settings for one API.
+
+```ts title="lib/api.ts"
+import { createApiClient } from "react-query-ease";
+
+export const api = createApiClient({
+  baseURL: "https://jsonplaceholder.typicode.com",
+});
+```
+
+</Step>
+<Step>
+
+### Add the query provider
+
+TanStack Query keeps your data in a cache. The provider shares that cache with your app. If you already use TanStack Query, skip this step.
+
+```tsx title="app/providers.tsx"
+"use client";
+
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { useState, type ReactNode } from "react";
+
+export function Providers({ children }: { children: ReactNode }) {
+  const [queryClient] = useState(() => new QueryClient());
+
+  return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
+}
+```
+
+Wrap your app in `<Providers>`. In Next.js, do this in `app/layout.tsx`.
+
+</Step>
+<Step>
+
+### Use the hooks
+
+```ts title="hooks/todos.ts"
+import { api } from "@/lib/api";
+
+export type Todo = { id: number; title: string; completed: boolean };
+export type NewTodo = { title: string };
+
+export const useTodos = () => {
+  const query = api.useQuery<Todo[]>({
+    url: "/todos",
+    method: "GET",
+    key: ["todos"],
+  });
+
+  return {
+    todos: query.data ?? [],
+    isLoadingTodos: query.isLoading,
+    ...query,
+  };
+};
+
+export const useCreateTodo = () => {
+  const mutation = api.useMutation<Todo, Error, NewTodo>({
+    url: "/todos",
+    method: "POST",
+    keyToInvalidate: ["todos"], // load the list again after saving
+  });
+
+  return {
+    createTodo: mutation.mutate,
+    isCreatingTodo: mutation.isPending,
+    ...mutation,
+  };
+};
+```
+
+```tsx title="components/todo-list.tsx"
+"use client";
+
+import { useCreateTodo, useTodos } from "@/hooks/todos";
+
+export function TodoList() {
+  const { todos, isLoadingTodos } = useTodos();
+  const { createTodo, isCreatingTodo } = useCreateTodo();
+
+  if (isLoadingTodos) return <p>Loading...</p>;
+
+  return (
+    <>
+      <button disabled={isCreatingTodo} onClick={() => createTodo({ title: "Buy milk" })}>
+        Add todo
+      </button>
+      <ul>
+        {todos.map((todo) => (
+          <li key={todo.id}>{todo.title}</li>
+        ))}
+      </ul>
+    </>
+  );
+}
+```
+
+</Step>
+</Steps>
+
+## How it works
+
+- `key` is the name of the data in the cache. Queries with the same key share data.
+- `Todo[]` tells TypeScript what the API sends back.
+- `Todo, Error, NewTodo` means: what you get back, the error type, and what you send.
+- `keyToInvalidate` marks the `todos` data as old, so it is loaded again.
+
+Next: [Queries](/docs/queries) and [Mutations](/docs/mutations).

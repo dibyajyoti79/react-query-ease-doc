@@ -1,0 +1,19 @@
+{
+  "pages": [
+    "---Getting started---",
+    "index",
+    "installation",
+    "quick-start",
+    "---Guides---",
+    "queries",
+    "mutations",
+    "authentication",
+    "streaming",
+    "ssr",
+    "error-handling",
+    "---Reference---",
+    "api",
+    "migration",
+    "ai-skill"
+  ]
+}

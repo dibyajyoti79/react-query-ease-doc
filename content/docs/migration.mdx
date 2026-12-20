@@ -1,0 +1,23 @@
+---
+title: Migrating to 1.0
+description: What to change when you move from 0.x.
+---
+
+| What changed | What to do |
+| --- | --- |
+| TanStack Query 4 is not supported | Move to version 5 with [TanStack's guide](https://tanstack.com/query/latest/docs/framework/react/guides/migrating-to-v5). |
+| React 18 or later is needed | Update React. |
+| Axios is now a peer dependency | With pnpm or yarn, run `pnpm add axios` or `yarn add axios`. Use 1.21.1 or later. |
+| `error` is typed as `Error`, not `unknown` | [Pass your error type](/docs/error-handling) as the second generic. |
+| A failed stream gives an `AxiosError` | Read the body from `error.response.data`. |
+| Streams run your interceptors | To skip one for streams, check `config.responseType === "stream"`. |
+| Old option names no longer work | Use `gcTime`, `throwOnError`, `placeholderData`, `structuralSharing` and `useSuspenseQuery`. |
+| `SimpleApiClient` type was removed | Use `ReturnType<typeof createApiClient>`. |
+| `__authOptions` and `__queueRefresh` were removed | Keep your own copy of the auth options. |
+
+## Coming from 0.3
+
+- `params` is now part of the cache key. To turn this off, use `paramsInKey: false`.
+- Requests are cancelled when nothing needs them. To turn this off, use `cancelable: false`.
+
+See the [changelog](/changelog) for the full list.

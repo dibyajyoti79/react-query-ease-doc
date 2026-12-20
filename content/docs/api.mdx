@@ -1,0 +1,73 @@
+---
+title: API reference
+description: Every option and method.
+---
+
+## createApiClient
+
+Takes any [Axios config](https://axios-http.com/docs/req_config), such as `baseURL`, `headers` and `timeout`, and these:
+
+<TypeTable
+  type={{
+    configure: { type: '(instance) => void', description: 'Set up the Axios instance, for example to add interceptors.' },
+    paramsInKey: { type: 'boolean', default: 'true', description: 'Adds params to the cache key.' },
+    cancelable: { type: 'boolean', default: 'true', description: 'Cancels requests that nothing needs.' },
+  }}
+/>
+
+## The client
+
+| Name | What it does |
+| --- | --- |
+| `useQuery(options)` | Reads data. |
+| `useMutation(options)` | Changes data. |
+| `useStream(options)` | Streams text. |
+| `queryOptions(options)` | Key and fetch function for TanStack Query. |
+| `get`, `delete` | `(url, config)`. Returns the response body. |
+| `post`, `put`, `patch` | `(url, data, config)` or `(url, config)`. |
+| `request(config)` | Any request. |
+| `stream(config)` | Streams without a hook. |
+| `instance` | The Axios instance. |
+
+## useQuery options
+
+Also takes all TanStack Query and Axios options.
+
+<TypeTable
+  type={{
+    url: { type: 'string', required: true, description: 'Path to call.' },
+    key: { type: 'string | QueryKey', required: true, description: 'Name of the data in the cache.' },
+    method: { type: 'string', default: '"GET"', description: 'HTTP method.' },
+    paramsInKey: { type: 'boolean', default: 'true', description: 'Overrides the client setting.' },
+    axios: { type: 'AxiosRequestConfig', description: 'Added last. For Axios options with the same name as a query option.' },
+  }}
+/>
+
+## useMutation options
+
+<TypeTable
+  type={{
+    url: { type: 'string | (input) => string', required: true, description: 'Path to call.' },
+    method: { type: 'string', default: '"POST"', description: 'HTTP method.' },
+    body: { type: '(input) => unknown', description: 'Builds the body. Without it, the input is sent.' },
+    keyToInvalidate: { type: 'keys | (data, input) => keys', description: 'Data to load again after success.' },
+    axios: { type: 'AxiosRequestConfig', description: 'Added last.' },
+  }}
+/>
+
+## useStream
+
+Options: `url`, `method`, `headers`, `data`, `signal`, `credentials`, `skipAuth`, `onChunk`, `onComplete`, `onError`.
+
+It returns:
+
+<TypeTable
+  type={{
+    data: { type: 'string', description: 'Text received so far.' },
+    isStreaming: { type: 'boolean', description: 'True until the stream ends, fails or stops.' },
+    isLoading: { type: 'boolean', description: 'Same as isStreaming.' },
+    error: { type: 'unknown', description: 'Set when the stream fails.' },
+    start: { type: '(input?) => Promise', description: 'Starts the stream. Stops the one before it.' },
+    abort: { type: '() => void', description: 'Stops the stream.' },
+  }}
+/>

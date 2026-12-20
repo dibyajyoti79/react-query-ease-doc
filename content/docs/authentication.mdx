@@ -1,0 +1,92 @@
+---
+title: Authentication
+description: Add the access token to requests and refresh it when it expires.
+---
+
+```ts title="lib/api.ts"
+import { createApiClient, createAuthInterceptor } from "react-query-ease";
+
+const baseURL = "https://api.example.com";
+
+// a second client with no token logic, only for the refresh call
+const authApi = createApiClient({ baseURL });
+
+type Tokens = { accessToken: string; refreshToken: string };
+
+const auth = createAuthInterceptor({
+  getAccessToken: () => localStorage.getItem("accessToken"),
+  refreshTokens: () =>
+    authApi.post<Tokens>("/auth/refresh", { refreshToken: localStorage.getItem("refreshToken") }, {}),
+  setTokens: (tokens) => {
+    localStorage.setItem("accessToken", tokens.accessToken);
+    localStorage.setItem("refreshToken", tokens.refreshToken);
+  },
+  onRefreshFailure: () => {
+    localStorage.clear();
+    window.location.assign("/login");
+  },
+});
+
+export const api = createApiClient({ baseURL, configure: auth });
+```
+
+Your hooks do not change. They now send `Authorization: Bearer <token>`.
+
+## How it works
+
+- A request fails with `401`.
+- `refreshTokens` runs. It must return an object with `accessToken`.
+- Other requests that fail meanwhile wait for the same refresh.
+- All of them run again with the new token.
+
+## Public endpoints
+
+Use `skipAuth` for requests that need no token, such as login. No token is added, and a `401` does not start a refresh.
+
+```ts title="lib/login.ts"
+import { api } from "@/lib/api";
+
+export const login = (email: string, password: string) =>
+  api.post("/auth/login", { email, password }, { skipAuth: true });
+```
+
+## Many APIs, one login
+
+Give the same `auth` to each client that uses the same tokens. They then share one refresh.
+
+```ts title="lib/api.ts"
+export const billingApi = createApiClient({
+  baseURL: "https://billing.example.com",
+  configure: auth,
+});
+```
+
+## Options
+
+<TypeTable
+  type={{
+    getAccessToken: { type: '() => string', required: true, description: 'Returns the current token. Can be async.' },
+    refreshTokens: { type: '() => Promise<Tokens>', required: true, description: 'Gets new tokens.' },
+    setTokens: { type: '(tokens) => void', description: 'Saves the new tokens.' },
+    getRefreshToken: { type: '() => string', description: 'Passed to refreshTokens as context.refreshToken.' },
+    onRefreshSuccess: { type: '(tokens) => void', description: 'Runs after a refresh works.' },
+    onRefreshFailure: { type: '(error) => void', description: 'Runs when a refresh fails. Log the user out here.' },
+    headerName: { type: 'string', default: '"Authorization"', description: 'Header that carries the token.' },
+    formatToken: { type: '(token) => string', default: 'Bearer <token>', description: 'Builds the header value.' },
+    shouldRefresh: { type: '(error) => boolean', default: 'status is 401', description: 'Decides if an error needs a refresh.' },
+    shouldSkipAuth: { type: '(config) => boolean', description: 'Skips token logic for matching requests.' },
+    refreshTimeoutMs: { type: 'number', default: '30000', description: 'Gives up on a slow refresh. 0 turns this off.' },
+  }}
+/>
+
+<Callout type="warn">
+  If you refresh through the same client that has `auth`, add `skipAuth: true` to that request.
+  Otherwise it can wait on itself.
+</Callout>
+
+<Callout>
+  The shared refresh works inside one browser tab. If many tabs share tokens, let your server accept
+  the same refresh token for a few seconds.
+</Callout>
+
+Next: [Streaming](/docs/streaming).

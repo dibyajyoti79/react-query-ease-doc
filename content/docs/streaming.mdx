@@ -1,0 +1,108 @@
+---
+title: Streaming
+description: Show a reply while it is still arriving, such as an AI chat answer.
+---
+
+```ts title="lib/api.ts"
+import { createApiClient } from "react-query-ease";
+
+export const api = createApiClient({
+  baseURL: "https://api.example.com",
+});
+```
+
+```ts title="hooks/chat.ts"
+import { api } from "@/lib/api";
+
+export const useChat = () => {
+  const stream = api.useStream<{ prompt: string }>({
+    url: "/chat",
+    method: "POST",
+  });
+
+  return {
+    reply: stream.data,
+    isReplying: stream.isStreaming,
+    chatError: stream.error,
+    ask: stream.start,
+    stopReply: stream.abort,
+    ...stream,
+  };
+};
+```
+
+```tsx title="components/chat.tsx"
+"use client";
+
+import { useChat } from "@/hooks/chat";
+
+export function Chat() {
+  const { reply, isReplying, chatError, ask, stopReply } = useChat();
+
+  return (
+    <>
+      {/* a failed ask() also sets `chatError`, so there is nothing more to catch */}
+      <button disabled={isReplying} onClick={() => ask({ prompt: "Tell me a joke" }).catch(() => {})}>
+        Ask
+      </button>
+      {isReplying && <button onClick={stopReply}>Stop</button>}
+
+      {isReplying && !reply && <p>Connecting...</p>}
+      {chatError ? <p>Something went wrong.</p> : null}
+      <p style={{ whiteSpace: "pre-wrap" }}>{reply}</p>
+    </>
+  );
+}
+```
+
+## How it works
+
+- `ask(input)` sends `input` as the request body.
+- `reply` is all the text received so far.
+- The stream stops when you call `stopReply()` or leave the page.
+- Streams use your client, so the base URL and token refresh work here too.
+
+<Callout type="warn">
+  `reply` is the raw text from the server. Server-sent event lines such as `data: hello` are not
+  parsed, so remove that prefix yourself if your server sends it.
+</Callout>
+
+## Run code for each piece
+
+```ts title="hooks/chat.ts"
+export const useLoggedChat = () => {
+  const stream = api.useStream({
+    url: "/chat",
+    onChunk: (chunk) => console.log(chunk),
+    onComplete: () => console.log("Done"),
+  });
+
+  return {
+    reply: stream.data,
+    ask: stream.start,
+    ...stream,
+  };
+};
+```
+
+```tsx title="components/chat.tsx"
+import { useLoggedChat } from "@/hooks/chat";
+
+const { reply, ask } = useLoggedChat();
+```
+
+## Without a hook
+
+```ts title="lib/chat.ts"
+import { api } from "@/lib/api";
+
+export async function printReply() {
+  const stream = await api.stream({ url: "/chat", method: "POST", data: { prompt: "Hi" } });
+
+  for await (const chunk of stream) {
+    console.log(chunk);
+  }
+}
+```
+
+Next: [SSR and prefetching](/docs/ssr).

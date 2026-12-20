@@ -1,0 +1,35 @@
+---
+title: AI agent skill
+description: Let your coding agent set up react-query-ease.
+---
+
+The package has a skill that helps agents create clients, hooks, auth and streaming.
+
+## Claude Code plugin
+
+For Claude Code 2.1.275 or later:
+
+```bash
+/plugin install react-query-ease --marketplace dibyajyoti79/react-query-ease
+```
+
+On older versions, run these two:
+
+```bash
+/plugin marketplace add dibyajyoti79/react-query-ease
+/plugin install react-query-ease@react-query-ease
+```
+
+## Other agents
+
+Works with Cursor, Copilot, Codex and others, using the [skills](https://skills.sh) tool. It needs Node.js 22.20 or later.
+
+```bash
+npx skills add dibyajyoti79/react-query-ease
+```
+
+Add `-g` to use it in all your projects. Update it with `npx skills update`.
+
+## Use it
+
+Ask your agent about data fetching, TanStack Query or Axios. In Claude Code, you can also type `/react-query-ease`.

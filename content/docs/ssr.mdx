@@ -1,0 +1,153 @@
+---
+title: SSR and prefetching
+description: Load data before a component asks for it.
+---
+
+`api.queryOptions` takes the same input as `api.useQuery`. It returns the key and fetch function, so you can use them anywhere in TanStack Query.
+
+```ts title="lib/api.ts"
+import { createApiClient } from "react-query-ease";
+
+export const api = createApiClient({
+  baseURL: "https://jsonplaceholder.typicode.com",
+});
+```
+
+```ts title="lib/queries.ts"
+import { api } from "@/lib/api";
+
+export type Todo = { id: number; title: string; completed: boolean };
+
+export const todosQuery = () => api.queryOptions<Todo[]>({ url: "/todos", key: ["todos"] });
+
+export const todoQuery = (id: number) =>
+  api.queryOptions<Todo>({ url: `/todos/${id}`, key: ["todos", id] });
+```
+
+Do not add `"use client"` to this file or to `lib/api.ts`. Server components need to import them.
+
+## Next.js App Router
+
+Load the data on the server:
+
+```tsx title="app/todos/page.tsx"
+import { dehydrate, HydrationBoundary, QueryClient } from "@tanstack/react-query";
+import { todosQuery } from "@/lib/queries";
+import { TodoList } from "./todo-list";
+
+export default async function Page() {
+  const queryClient = new QueryClient();
+  await queryClient.prefetchQuery(todosQuery());
+
+  return (
+    <HydrationBoundary state={dehydrate(queryClient)}>
+      <TodoList />
+    </HydrationBoundary>
+  );
+}
+```
+
+Read it in the browser:
+
+```ts title="hooks/todos.ts"
+import { useQuery } from "@tanstack/react-query";
+import { todosQuery } from "@/lib/queries";
+
+export const useTodos = () => {
+  const query = useQuery({ ...todosQuery(), staleTime: 60_000 });
+
+  return {
+    todos: query.data ?? [],
+    isLoadingTodos: query.isLoading,
+    ...query,
+  };
+};
+```
+
+```tsx title="app/todos/todo-list.tsx"
+"use client";
+
+import { useTodos } from "@/hooks/todos";
+
+export function TodoList() {
+  const { todos } = useTodos();
+
+  return (
+    <ul>
+      {todos.map((todo) => (
+        <li key={todo.id}>{todo.title}</li>
+      ))}
+    </ul>
+  );
+}
+```
+
+`staleTime` stops the browser from loading the same data again right away.
+
+<Callout type="warn">
+  On the server, `baseURL` must be a full address. There is also no `localStorage`, so use a client
+  without the auth interceptor, or pass the cookies and headers yourself.
+</Callout>
+
+## Suspense
+
+```ts title="hooks/todos.ts"
+import { useSuspenseQuery } from "@tanstack/react-query";
+import { todoQuery } from "@/lib/queries";
+
+export const useSuspenseTodo = (id: number) => {
+  const query = useSuspenseQuery(todoQuery(id));
+
+  return {
+    todo: query.data, // always there
+    ...query,
+  };
+};
+```
+
+```tsx title="components/todo-title.tsx"
+"use client";
+
+import { useSuspenseTodo } from "@/hooks/todos";
+
+export function TodoTitle({ id }: { id: number }) {
+  const { todo } = useSuspenseTodo(id);
+
+  return <h1>{todo.title}</h1>;
+}
+```
+
+Wrap it in `<Suspense>` to show a loading state.
+
+## Load on hover
+
+```ts title="hooks/todos.ts"
+import { useQueryClient } from "@tanstack/react-query";
+import { todoQuery } from "@/lib/queries";
+
+export const usePrefetchTodo = () => {
+  const queryClient = useQueryClient();
+
+  return {
+    prefetchTodo: (id: number) => queryClient.prefetchQuery(todoQuery(id)),
+  };
+};
+```
+
+```tsx title="components/todo-link.tsx"
+"use client";
+
+import { usePrefetchTodo } from "@/hooks/todos";
+
+export function TodoLink({ id }: { id: number }) {
+  const { prefetchTodo } = usePrefetchTodo();
+
+  return (
+    <a href={`/todos/${id}`} onMouseEnter={() => prefetchTodo(id)}>
+      Open
+    </a>
+  );
+}
+```
+
+Next: [Error handling](/docs/error-handling).

@@ -1,0 +1,113 @@
+---
+title: Error handling
+description: Read error details with the right types.
+---
+
+Errors come from Axios. Pass `AxiosError` as the second generic, and TypeScript knows what is inside.
+
+```ts title="lib/api.ts"
+import { createApiClient } from "react-query-ease";
+
+export const api = createApiClient({
+  baseURL: "https://jsonplaceholder.typicode.com",
+});
+```
+
+```ts title="hooks/todos.ts"
+import type { AxiosError } from "axios";
+import { api } from "@/lib/api";
+
+type Todo = { id: number; title: string; completed: boolean };
+type ApiError = AxiosError<{ message: string }>; // what your API sends on errors
+
+export const useTodos = () => {
+  const query = api.useQuery<Todo[], ApiError>({ url: "/todos", key: ["todos"] });
+
+  return {
+    todos: query.data ?? [],
+    todosError: query.error,
+    ...query,
+  };
+};
+```
+
+```tsx title="components/todos.tsx"
+"use client";
+
+import { useTodos } from "@/hooks/todos";
+
+export function Todos() {
+  const { todos, todosError } = useTodos();
+
+  if (todosError) return <p>{todosError.response?.data.message ?? todosError.message}</p>;
+
+  return <p>{todos.length} todos</p>;
+}
+```
+
+## How it works
+
+- Without the second generic, `error` is a plain `Error`.
+- `todosError.response.status` is the HTTP status, such as `404`.
+- `todosError.response.data` is the body your API sent.
+- Mutations work the same way: `api.useMutation<Todo, ApiError, NewTodo>`.
+
+<Callout type="warn">
+  In version 1.0.1, registering `defaultError` with TanStack Query does not change the types of
+  `api.useQuery` and `api.useMutation`. It still works for TanStack's own hooks.
+</Callout>
+
+## Handle one save in place
+
+`mutateAsync` throws, so you can use `try` and `catch`. Here the hook returns it as `createTodo`.
+
+```ts title="lib/save.ts"
+import { isAxiosError } from "axios";
+
+export async function save(create: () => Promise<unknown>) {
+  try {
+    await create();
+  } catch (error) {
+    if (isAxiosError(error) && error.response?.status === 409) {
+      alert("This already exists");
+      return;
+    }
+    throw error;
+  }
+}
+```
+
+```ts title="hooks/todos.ts"
+export const useCreateTodo = () => {
+  const mutation = api.useMutation<Todo, ApiError, { title: string }>({
+    url: "/todos",
+    method: "POST",
+    keyToInvalidate: ["todos"],
+  });
+
+  return {
+    createTodo: mutation.mutateAsync, // throws on failure
+    isCreatingTodo: mutation.isPending,
+    ...mutation,
+  };
+};
+```
+
+```tsx title="components/add-todo.tsx"
+"use client";
+
+import { useCreateTodo } from "@/hooks/todos";
+import { save } from "@/lib/save";
+
+export function AddTodo() {
+  const { createTodo, isCreatingTodo } = useCreateTodo();
+
+  return (
+    <button disabled={isCreatingTodo} onClick={() => save(() => createTodo({ title: "Buy milk" }))}>
+      Add todo
+    </button>
+  );
+}
+```
+
+Next: [API reference](/docs/api).

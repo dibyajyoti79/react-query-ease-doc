@@ -1,0 +1,171 @@
+---
+title: Queries
+description: Read data with api.useQuery.
+---
+
+```ts title="lib/api.ts"
+import { createApiClient } from "react-query-ease";
+
+export const api = createApiClient({
+  baseURL: "https://jsonplaceholder.typicode.com",
+});
+```
+
+```ts title="hooks/todos.ts"
+import { api } from "@/lib/api";
+
+type Todo = { id: number; title: string; completed: boolean };
+
+export const useTodos = () => {
+  const query = api.useQuery<Todo[]>({
+    url: "/todos",
+    method: "GET",
+    key: ["todos"],
+  });
+
+  return {
+    todos: query.data ?? [],
+    isLoadingTodos: query.isLoading,
+    ...query,
+  };
+};
+```
+
+```tsx title="components/todo-list.tsx"
+import { useTodos } from "@/hooks/todos";
+
+const { todos, isLoadingTodos } = useTodos();
+```
+
+## How it works
+
+- The method is `GET` unless you set `method`.
+- You get the response body as `data`, not the whole Axios response. The hook gives it a clearer name, `todos`.
+- When no component needs the data any more, the request is cancelled.
+- All TanStack Query options and Axios options go in the same object.
+
+## Query parameters
+
+```ts title="hooks/todos.ts"
+export const useTodoPage = (page: number) => {
+  const query = api.useQuery<Todo[]>({
+    url: "/todos",
+    key: ["todos"],
+    params: { _page: page },
+  });
+
+  return {
+    todos: query.data ?? [],
+    isLoadingTodos: query.isLoading,
+    ...query,
+  };
+};
+```
+
+```tsx title="components/todo-page.tsx"
+import { useTodoPage } from "@/hooks/todos";
+
+const { todos, isLoadingTodos } = useTodoPage(2);
+```
+
+`params` is added to the key, so each page is cached on its own. The key for page 2 is `["todos", { _page: 2 }]`.
+
+## One item
+
+```ts title="hooks/todos.ts"
+export const useTodo = (id: number) => {
+  const query = api.useQuery<Todo>({
+    url: `/todos/${id}`,
+    key: ["todos", id],
+    enabled: id > 0, // wait until there is an id
+  });
+
+  return {
+    todo: query.data,
+    isLoadingTodo: query.isLoading,
+    ...query,
+  };
+};
+```
+
+```tsx title="components/todo-detail.tsx"
+import { useTodo } from "@/hooks/todos";
+
+const { todo, isLoadingTodo } = useTodo(1);
+```
+
+## Change the data before you use it
+
+```ts title="hooks/todos.ts"
+export const useOpenCount = () => {
+  const query = api.useQuery({
+    url: "/todos",
+    key: ["todos"],
+    select: (todos: Todo[]) => todos.filter((todo) => !todo.completed).length,
+  });
+
+  return {
+    openCount: query.data ?? 0,
+    isLoadingOpenCount: query.isLoading,
+    ...query,
+  };
+};
+```
+
+```tsx title="components/open-count.tsx"
+import { useOpenCount } from "@/hooks/todos";
+
+const { openCount, isLoadingOpenCount } = useOpenCount();
+```
+
+`openCount` is a number. TypeScript works this out from `select`, so no generic is needed.
+
+## Headers, timeouts and stale time
+
+```ts title="hooks/report.ts"
+import { api } from "@/lib/api";
+
+type Todo = { id: number; title: string; completed: boolean };
+
+export const useSlowReport = () => {
+  const query = api.useQuery<Todo[]>({
+    url: "/todos",
+    key: ["report"],
+    headers: { "Accept-Language": "en" },
+    timeout: 30_000,
+    staleTime: 60_000, // treat the data as fresh for 1 minute
+  });
+
+  return {
+    report: query.data ?? [],
+    isLoadingReport: query.isLoading,
+    ...query,
+  };
+};
+```
+
+```tsx title="components/report.tsx"
+import { useSlowReport } from "@/hooks/report";
+
+const { report, isLoadingReport } = useSlowReport();
+```
+
+## Without a hook
+
+Use these in event handlers or other plain code. Each one returns the response body.
+
+```ts title="lib/todos.ts"
+import { api } from "@/lib/api";
+
+export async function copyTodo(id: number) {
+  const todo = await api.get<{ title: string }>(`/todos/${id}`);
+  await api.post("/todos", { title: todo.title }, {});
+}
+```
+
+<Callout type="warn">
+  With two arguments, the second one is the **config**, not the body. `api.post(url, { title })` sends
+  no body. Pass three arguments, `api.post(url, body, {})`, or use `api.post(url, { data: body })`.
+</Callout>
+
+Next: [Mutations](/docs/mutations).
