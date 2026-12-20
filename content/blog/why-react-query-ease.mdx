@@ -1,0 +1,89 @@
+---
+title: "Why react-query-ease: the same code, shorter"
+description: What you stop writing when one client handles the HTTP work.
+author: react-query-ease team
+date: 2026-12-20
+---
+
+TanStack Query is very good at caching. It does not make HTTP requests for you. So in each app you write the same things again: a fetch function for every endpoint, cache updates after saving, and token refresh.
+
+## Before
+
+```ts title="lib/api.ts"
+import axios from "axios";
+
+export const http = axios.create({
+  baseURL: "https://jsonplaceholder.typicode.com",
+});
+```
+
+```ts title="hooks/todos.ts"
+import { useQuery } from "@tanstack/react-query";
+import { http } from "@/lib/api";
+
+type Todo = { id: number; title: string; completed: boolean };
+
+export const useTodos = (page: number) => {
+  const query = useQuery({
+    queryKey: ["todos", { _page: page }],
+    queryFn: ({ signal }) =>
+      http.get<Todo[]>("/todos", { params: { _page: page }, signal }).then((res) => res.data),
+  });
+
+  return {
+    todos: query.data ?? [],
+    isLoadingTodos: query.isLoading,
+    ...query,
+  };
+};
+```
+
+```tsx title="components/todo-list.tsx"
+import { useTodos } from "@/hooks/todos";
+
+const { todos, isLoadingTodos } = useTodos(1);
+```
+
+## After
+
+```ts title="lib/api.ts"
+import { createApiClient } from "react-query-ease";
+
+export const api = createApiClient({
+  baseURL: "https://jsonplaceholder.typicode.com",
+});
+```
+
+```ts title="hooks/todos.ts"
+import { api } from "@/lib/api";
+
+type Todo = { id: number; title: string; completed: boolean };
+
+export const useTodos = (page: number) => {
+  const query = api.useQuery<Todo[]>({
+    url: "/todos",
+    key: ["todos"],
+    params: { _page: page },
+  });
+
+  return {
+    todos: query.data ?? [],
+    isLoadingTodos: query.isLoading,
+    ...query,
+  };
+};
+```
+
+```tsx title="components/todo-list.tsx"
+import { useTodos } from "@/hooks/todos";
+
+const { todos, isLoadingTodos } = useTodos(1);
+```
+
+The page number is added to the cache key for you, and old requests are cancelled for you.
+
+## Still TanStack Query
+
+Nothing is hidden. Options such as `staleTime` and `enabled` work as before, and so do the devtools.
+
+[Try the quick start](/docs/quick-start).

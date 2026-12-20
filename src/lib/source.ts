@@ -1,6 +1,7 @@
 import { llms, loader } from 'fumadocs-core/source';
 import { docsRoute } from './shared';
-import { defineDocs } from 'fumadocs-mdx/macro';
+import { defineCollections, defineDocs } from 'fumadocs-mdx/macro';
+import { z } from 'zod';
 import { metaSchema, pageSchema } from 'fumadocs-core/source/schema';
 
 const docs = defineDocs({
@@ -11,6 +12,19 @@ const docs = defineDocs({
   meta: {
     schema: metaSchema,
   },
+});
+
+const blog = defineCollections({
+  type: 'doc',
+  dir: 'content/blog',
+  schema: pageSchema.extend({
+    author: z.string(),
+    date: z.coerce.date(),
+  }),
+});
+
+export const blogSource = loader(blog.toFumadocsSource(), {
+  baseUrl: '/blog',
 });
 
 // See https://fumadocs.dev/docs/headless/source-api for more info
