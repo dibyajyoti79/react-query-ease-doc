@@ -1,0 +1,42 @@
+name: Fumadocs Factory
+
+on:
+  push:
+    branches: ["main"]
+    # these don't change what the docs say about the code
+    paths-ignore: ['**.md', '**.mdx', '**.lock', '**-lock.*', '**/package.json']
+  issues:
+    types: [labeled]
+  issue_comment:
+    types: [created]
+  pull_request_review_comment:
+    types: [created]
+  # upgrades Fumadocs
+  schedule:
+    - cron: '0 6 * * 1'
+  repository_dispatch:
+    types: [docs-factory]
+  workflow_dispatch:
+    inputs:
+      since:
+        description: Update the docs for the changes since this commit
+        type: string
+      issue:
+        description: Work on this issue
+        type: number
+      upgrade:
+        description: Upgrade Fumadocs
+        type: boolean
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+
+jobs:
+  factory:
+    uses: fuma-nama/fumadocs/.github/workflows/factory.yml@main
+    with:
+      install: npm ci
+    secrets:
+      AI_GATEWAY_API_KEY: ${{ secrets.AI_GATEWAY_API_KEY }}
