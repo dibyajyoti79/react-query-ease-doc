@@ -14,6 +14,9 @@ export const metadata: Metadata = {
   alternates: { canonical: '/changelog' },
 };
 
+// load the release dates again once an hour
+export const revalidate = 3600;
+
 const processor = unified().use(remarkParse).use(remarkGfm).use(remarkRehype);
 
 export default async function ChangelogPage() {

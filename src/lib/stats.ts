@@ -1,22 +1,23 @@
 export { formatDate } from './date';
+import { QueryClient } from '@tanstack/react-query';
+import { createApiClient } from 'react-query-ease';
 import { appName, packageRepo } from './shared';
 
-// every value is read on the server and refreshed once an hour
+// every value is read on the server. the pages that use them set `revalidate` to refresh once an hour
 // a function returns `undefined` when its request fails, so the page can hide that part
 
 const npmDownloads = 'https://api.npmjs.org/downloads';
 const npmRegistry = `https://registry.npmjs.org/${appName}`;
 const githubApi = `https://api.github.com/repos/${packageRepo.user}/${packageRepo.repo}`;
 
+const api = createApiClient({ timeout: 5000 });
+
 async function getJson<T>(url: string) {
   try {
-    const res = await fetch(url, {
-      next: { revalidate: 3600 },
-      signal: AbortSignal.timeout(5000),
-    });
-    if (res.ok) return (await res.json()) as T;
+    // a new client each time, so the server never keeps an old answer
+    return await new QueryClient().fetchQuery(api.queryOptions<T>({ url, key: [url] }));
   } catch {
-    // the network is down or slow
+    // the request failed or was too slow
   }
 }
 

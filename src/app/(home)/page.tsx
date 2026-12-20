@@ -18,6 +18,9 @@ import {
   getRepo,
 } from '@/lib/stats';
 
+// load the package stats again once an hour
+export const revalidate = 3600;
+
 const example = [
   {
     title: 'lib/api.ts',
