@@ -34,9 +34,15 @@ The examples use [react-query-ease](/docs), a typed wrapper around Axios and Tan
 Describe your data once. If the API changes, you edit this file and TypeScript shows you what else to change.
 
 ```ts title="lib/api/types/todo.ts"
-export type Todo = { id: number; title: string; completed: boolean };
+export type Todo = {
+  id: number;
+  title: string;
+  completed: boolean
+};
 
-export type NewTodo = { title: string };
+export type NewTodo = {
+  title: string
+};
 ```
 
 ## The client
@@ -55,7 +61,10 @@ const readToken = (name: string) => (isBrowser ? localStorage.getItem(name) : nu
 // a second client with no token logic, only for the refresh call
 const authApi = createApiClient({ baseURL });
 
-type Tokens = { accessToken: string; refreshToken: string };
+type Tokens = {
+  accessToken: string;
+  refreshToken: string
+};
 
 const auth = createAuthInterceptor({
   getAccessToken: () => readToken("accessToken"),

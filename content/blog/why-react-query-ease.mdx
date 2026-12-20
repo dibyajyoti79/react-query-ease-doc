@@ -51,7 +51,10 @@ const baseURL = "https://api.example.com";
 // a second client with no token logic, only for the refresh call
 const authApi = createApiClient({ baseURL });
 
-type Tokens = { accessToken: string; refreshToken: string };
+type Tokens = {
+  accessToken: string;
+  refreshToken: string
+};
 
 const auth = createAuthInterceptor({
   getAccessToken: () => localStorage.getItem("accessToken"),
@@ -88,7 +91,10 @@ Token refresh you set up once. These help every time you add an endpoint:
 ```ts title="lib/api/hooks/use-todo.ts"
 import { api } from "@/lib/api/client";
 
-type Todo = { id: number; title: string };
+type Todo = {
+  id: number;
+  title: string
+};
 
 export const useTodos = (page: number) =>
   api.useQuery<Todo[]>({ url: "/todos", key: ["todos"], params: { page } });

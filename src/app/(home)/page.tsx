@@ -36,7 +36,11 @@ export const api = createApiClient({
     lang: 'ts',
     code: `import { api } from "@/lib/api";
 
-type User = { id: number; name: string; email: string };
+type User = {
+  id: number;
+  name: string;
+  email: string
+};
 
 export const useUsers = () => {
   const query = api.useQuery<User[]>({

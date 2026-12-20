@@ -11,7 +11,10 @@ const baseURL = "https://api.example.com";
 // a second client with no token logic, only for the refresh call
 const authApi = createApiClient({ baseURL });
 
-type Tokens = { accessToken: string; refreshToken: string };
+type Tokens = {
+  accessToken: string;
+  refreshToken: string
+};
 
 const auth = createAuthInterceptor({
   getAccessToken: () => localStorage.getItem("accessToken"),

@@ -17,11 +17,22 @@ export const api = createApiClient({
 import type { AxiosError } from "axios";
 import { api } from "@/lib/api";
 
-type Todo = { id: number; title: string; completed: boolean };
-type ApiError = AxiosError<{ message: string }>; // what your API sends on errors
+type Todo = {
+  id: number;
+  title: string;
+  completed: boolean
+};
+type ResponseType = Todo[];
+// what your API sends on errors
+type ApiError = AxiosError<{
+  message: string
+}>;
 
 export const useTodos = () => {
-  const query = api.useQuery<Todo[], ApiError>({ url: "/todos", key: ["todos"] });
+  const query = api.useQuery<ResponseType, ApiError>({
+    url: "/todos",
+    key: ["todos"],
+  });
 
   return {
     todos: query.data ?? [],

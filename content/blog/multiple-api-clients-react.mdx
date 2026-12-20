@@ -46,7 +46,10 @@ import { createApiClient, createAuthInterceptor } from "react-query-ease";
 // no token logic, only for the refresh call
 const authApi = createApiClient({ baseURL: "https://users.example.com" });
 
-type Tokens = { accessToken: string; refreshToken: string };
+type Tokens = {
+  accessToken: string;
+  refreshToken: string
+};
 
 const auth = createAuthInterceptor({
   getAccessToken: () => localStorage.getItem("accessToken"),
@@ -135,7 +138,10 @@ One of these can show the other's data. Put the API name first:
 ```ts title="lib/api/hooks/use-billing.ts"
 import { billingApi } from "@/lib/api/client";
 
-export type Invoice = { id: string; total: number };
+export type Invoice = {
+  id: string;
+  total: number
+};
 
 export const useInvoices = () =>
   billingApi.useQuery<Invoice[]>({ url: "/invoices", key: ["billing", "invoices"] });

@@ -14,10 +14,15 @@ export const api = createApiClient({
 ```ts title="hooks/todos.ts"
 import { api } from "@/lib/api";
 
-type Todo = { id: number; title: string; completed: boolean };
+type Todo = {
+  id: number;
+  title: string;
+  completed: boolean
+};
+type ResponseType = Todo[];
 
 export const useTodos = () => {
-  const query = api.useQuery<Todo[]>({
+  const query = api.useQuery<ResponseType>({
     url: "/todos",
     key: ["todos"],
   });
@@ -47,7 +52,7 @@ const { todos, isLoadingTodos } = useTodos();
 
 ```ts title="hooks/todos.ts"
 export const useTodoPage = (page: number) => {
-  const query = api.useQuery<Todo[]>({
+  const query = api.useQuery<ResponseType>({
     url: "/todos",
     key: ["todos"],
     params: { _page: page },
@@ -124,10 +129,15 @@ const { openCount, isLoadingOpenCount } = useOpenCount();
 ```ts title="hooks/report.ts"
 import { api } from "@/lib/api";
 
-type Todo = { id: number; title: string; completed: boolean };
+type Todo = {
+  id: number;
+  title: string;
+  completed: boolean
+};
+type ResponseType = Todo[];
 
 export const useSlowReport = () => {
-  const query = api.useQuery<Todo[]>({
+  const query = api.useQuery<ResponseType>({
     url: "/todos",
     key: ["report"],
     headers: { "Accept-Language": "en" },

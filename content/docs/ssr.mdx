@@ -16,7 +16,11 @@ export const api = createApiClient({
 ```ts title="lib/queries.ts"
 import { api } from "@/lib/api";
 
-export type Todo = { id: number; title: string; completed: boolean };
+export type Todo = {
+  id: number;
+  title: string;
+  completed: boolean
+};
 
 export const todosQuery = () => api.queryOptions<Todo[]>({ url: "/todos", key: ["todos"] });
 

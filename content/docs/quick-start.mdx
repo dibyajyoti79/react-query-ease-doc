@@ -48,11 +48,18 @@ Wrap your app in `<Providers>`. In Next.js, do this in `app/layout.tsx`.
 ```ts title="hooks/todos.ts"
 import { api } from "@/lib/api";
 
-export type Todo = { id: number; title: string; completed: boolean };
-export type NewTodo = { title: string };
+export type Todo = {
+  id: number;
+  title: string;
+  completed: boolean
+};
+export type NewTodo = {
+  title: string
+};
+type ResponseType = Todo[];
 
 export const useTodos = () => {
-  const query = api.useQuery<Todo[]>({
+  const query = api.useQuery<ResponseType>({
     url: "/todos",
     key: ["todos"],
   });
@@ -111,7 +118,7 @@ export function TodoList() {
 ## How it works
 
 - `key` is the name of the data in the cache. Queries with the same key share data.
-- `Todo[]` tells TypeScript what the API sends back.
+- `ResponseType` tells TypeScript what the API sends back. Here it is a list of todos, `Todo[]`.
 - `Todo, Error, NewTodo` means: what you get back, the error type, and what you send.
 - `keyToInvalidate` marks the `todos` data as old, so it is loaded again.
 

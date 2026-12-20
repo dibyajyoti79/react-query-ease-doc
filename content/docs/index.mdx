@@ -16,10 +16,15 @@ export const api = createApiClient({
 ```ts title="hooks/todos.ts"
 import { api } from "@/lib/api";
 
-type Todo = { id: number; title: string; completed: boolean };
+type Todo = {
+  id: number;
+  title: string;
+  completed: boolean
+};
+type ResponseType = Todo[];
 
 export const useTodos = () => {
-  const query = api.useQuery<Todo[]>({
+  const query = api.useQuery<ResponseType>({
     url: "/todos",
     key: ["todos"],
   });

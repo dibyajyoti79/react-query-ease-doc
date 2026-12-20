@@ -14,8 +14,14 @@ export const api = createApiClient({
 ```ts title="hooks/todos.ts"
 import { api } from "@/lib/api";
 
-type Todo = { id: number; title: string; completed: boolean };
-type NewTodo = { title: string };
+type Todo = {
+  id: number;
+  title: string;
+  completed: boolean
+};
+type NewTodo = {
+  title: string
+};
 
 export const useCreateTodo = () => {
   const mutation = api.useMutation<Todo, Error, NewTodo>({
@@ -114,7 +120,10 @@ const { deleteTodo, isDeletingTodo } = useDeleteTodo();
 ## Choose what to refetch from the result
 
 ```ts title="hooks/todos.ts"
-type SavedTodo = { id: number; listId: number };
+type SavedTodo = {
+  id: number;
+  listId: number
+};
 
 export const useMoveTodo = () => {
   const mutation = api.useMutation<SavedTodo, Error, SavedTodo>({
