@@ -2,6 +2,7 @@
 
 import { Check, Copy } from 'lucide-react';
 import { useState } from 'react';
+import { trackEvent } from '@/lib/analytics';
 
 export function CopyCommand({ command }: { command: string }) {
   const [copied, setCopied] = useState(false);
@@ -11,6 +12,7 @@ export function CopyCommand({ command }: { command: string }) {
       type="button"
       onClick={async () => {
         await navigator.clipboard.writeText(command);
+        trackEvent('install_command_copied');
         setCopied(true);
         setTimeout(() => setCopied(false), 2000);
       }}

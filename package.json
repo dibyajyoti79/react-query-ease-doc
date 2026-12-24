@@ -36,7 +36,8 @@
     "remend": "^1.5.1",
     "takumi-js": "^2.22.1",
     "unified": "^11.0.5",
-    "zod": "^4.6.7"
+    "zod": "^4.6.7",
+    "zustand": "^5.1.1"
   },
   "devDependencies": {
     "@fumadocs/factory": "0.0.3",

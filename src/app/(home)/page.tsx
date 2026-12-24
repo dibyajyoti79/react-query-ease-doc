@@ -144,7 +144,10 @@ export default async function HomePage() {
             Create one client for your API. Then read data with <code>useQuery</code> and change it
             with <code>useMutation</code>. Built on Axios and TanStack Query.
           </p>
-          <Link href="/docs/quick-start" className={cn(buttonVariants({ variant: 'primary' }), 'px-5 py-2')}>
+          <Link
+            href="/docs/quick-start"
+            data-event="get_started_clicked"
+            className={cn(buttonVariants({ variant: 'primary' }), 'px-5 py-2')}>
             Get started
           </Link>
           <CopyCommand command="npm install react-query-ease axios @tanstack/react-query" />

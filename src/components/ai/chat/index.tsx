@@ -39,6 +39,7 @@ import {
 import { Conversation, Turn } from './conversation';
 import type * as MarkdownModule from './markdown';
 import { cn } from '../../../lib/cn';
+import { trackEvent } from '../../../lib/analytics';
 
 /** the page a question is asked from, sent as a `data-client` part */
 export interface AIChatClientData {
@@ -114,6 +115,8 @@ export function AIChatProvider<Message extends UIMessage>({
           send: (text) => {
             // the answer renders as Markdown
             void loadMarkdown();
+            // counts who uses the chat, the question itself is not sent
+            trackEvent('ai_chat_used');
             void chat.sendMessage(
               toMessage?.(text) ?? {
                 role: 'user',
