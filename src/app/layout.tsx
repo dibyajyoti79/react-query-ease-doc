@@ -1,5 +1,6 @@
 import { RootProvider } from 'fumadocs-ui/provider/next';
 import './global.css';
+import { ConsentBanner } from '@/components/consent';
 import { Inter } from 'next/font/google';
 import type { Metadata } from 'next';
 import { appDescription, appKeywords, appName, siteUrl } from '@/lib/shared';
@@ -39,6 +40,7 @@ export default function Layout({ children }: LayoutProps<'/'>) {
     <html lang="en" className={inter.className} suppressHydrationWarning>
       <body className="flex flex-col min-h-screen">
         <RootProvider>{children}</RootProvider>
+        <ConsentBanner />
       </body>
     </html>
   );
