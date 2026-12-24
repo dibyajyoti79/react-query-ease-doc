@@ -1,5 +1,7 @@
 # react-query-ease-docs
 
+![Code example using react-query-ease: creating an API client, fetching todos with useQuery, and adding one with useMutation](public/cover.webp)
+
 The documentation site for [react-query-ease](https://www.npmjs.com/package/react-query-ease), a typed Axios + TanStack Query wrapper. It is built with [Next.js](https://nextjs.org) and [Fumadocs](https://fumadocs.dev).
 
 The site includes the docs, a blog, a changelog, package download stats, full-text search, and an AI chat that answers questions from the docs.
