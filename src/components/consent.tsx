@@ -5,31 +5,60 @@ import { clarityId, syncConsent, trackClicks, useConsentStore } from '@/lib/anal
 import { cn } from '@/lib/cn';
 import { buttonVariants } from './ui/button';
 
-/** asks for consent, and loads Clarity once it is given */
-export function ConsentBanner() {
-  const { consent, loaded, setConsent } = useConsentStore();
+// production only, so local development is not recorded
+const isProduction = process.env.NODE_ENV === 'production';
 
-  useEffect(() => trackClicks(), []);
-  useEffect(() => syncConsent(), []);
-
-  // the server does not know the answer, so it renders neither the banner nor Clarity
-  if (!loaded) return null;
-
-  // production only, so local development is not recorded
-  if (consent === 'granted' && process.env.NODE_ENV === 'production') {
-    return (
-      <Script id="analytics" strategy="afterInteractive">
-        {`(function(c,l,a,r,i,t,y){
+const clarityScript = `(function(c,l,a,r,i,t,y){
     c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
     t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;
     y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
 })(window, document, "clarity", "script", "${clarityId}");
-window.clarity("consentv2", { ad_Storage: "denied", analytics_Storage: "granted" });`}
-      </Script>
-    );
-  }
+window.clarity("consentv2", { ad_Storage: "denied", analytics_Storage: "granted" });`;
 
-  if (consent !== 'unset') return null;
+function acceptConsent() {
+  useConsentStore.getState().setConsent('granted');
+}
+
+function declineConsent() {
+  useConsentStore.getState().setConsent('denied');
+}
+
+function resetConsent() {
+  const isClarityLoaded = window.clarity !== undefined;
+  // removes Clarity's cookies
+  window.clarity?.('consentv2', { ad_Storage: 'denied', analytics_Storage: 'denied' });
+  useConsentStore.getState().setConsent('unset');
+  // a loaded script keeps running, a reload drops it
+  if (isClarityLoaded) location.reload();
+}
+
+// both answers look the same, so neither is pushed
+const choices = [
+  { label: 'Decline', onClick: declineConsent },
+  { label: 'Accept', onClick: acceptConsent },
+];
+
+function ClarityScript() {
+  return (
+    <Script id="analytics" strategy="afterInteractive">
+      {clarityScript}
+    </Script>
+  );
+}
+
+/** asks for consent, and loads Clarity once it is given */
+export function ConsentBanner() {
+  const consent = useConsentStore((state) => state.consent);
+  const loaded = useConsentStore((state) => state.loaded);
+
+  // unrelated subscriptions, each returns its own cleanup
+  useEffect(trackClicks, []);
+  useEffect(syncConsent, []);
+
+  // the server does not know the answer, so it renders neither the banner nor Clarity
+  if (!loaded) return null;
+  if (consent === 'granted') return isProduction ? <ClarityScript /> : null;
+  if (consent === 'denied') return null;
 
   return (
     <section
@@ -40,19 +69,13 @@ window.clarity("consentv2", { ad_Storage: "denied", analytics_Storage: "granted"
         We use cookies from a third-party analytics service to see how this site is used, including
         recordings of your visit.
       </p>
-      {/* both answers look the same, so neither is pushed */}
       <div className="grid grid-cols-2 gap-2">
-        {(
-          [
-            ['denied', 'Decline'],
-            ['granted', 'Accept'],
-          ] as const
-        ).map(([value, label]) => (
+        {choices.map(({ label, onClick }) => (
           <button
-            key={value}
+            key={label}
             type="button"
             className={cn(buttonVariants({ variant: 'outline', size: 'sm' }))}
-            onClick={() => setConsent(value)}
+            onClick={onClick}
           >
             {label}
           </button>
@@ -64,20 +87,11 @@ window.clarity("consentv2", { ad_Storage: "denied", analytics_Storage: "granted"
 
 /** asks again, to change an earlier answer */
 export function ConsentSettings({ className }: { className?: string }) {
-  const setConsent = useConsentStore((state) => state.setConsent);
-
   return (
     <button
       type="button"
       className={cn('text-sm text-fd-muted-foreground underline', className)}
-      onClick={() => {
-        const loaded = window.clarity !== undefined;
-        // removes Clarity's cookies
-        window.clarity?.('consentv2', { ad_Storage: 'denied', analytics_Storage: 'denied' });
-        setConsent('unset');
-        // a loaded script keeps running, a reload drops it
-        if (loaded) location.reload();
-      }}
+      onClick={resetConsent}
     >
       Cookie settings
     </button>
