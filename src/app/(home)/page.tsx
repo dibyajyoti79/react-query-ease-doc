@@ -33,6 +33,13 @@ export const metadata: Metadata = {
     description: appDescription,
     url: '/',
     locale: 'en_US',
+    images: [{ url: '/cover.webp', width: 2560, height: 1664, alt: appName }],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: appName,
+    description: appDescription,
+    images: ['/cover.webp'],
   },
 };
 

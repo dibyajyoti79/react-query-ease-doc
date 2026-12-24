@@ -8,6 +8,9 @@ const inter = Inter({
   subsets: ['latin'],
 });
 
+// served from public/cover.webp; used as the default share image
+const coverImage = '/cover.webp';
+
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: { default: appName, template: `%s | ${appName}` },
@@ -20,8 +23,14 @@ export const metadata: Metadata = {
     title: appName,
     description: appDescription,
     locale: 'en_US',
+    images: [{ url: coverImage, width: 2560, height: 1664, alt: appName }],
   },
-  twitter: { card: 'summary_large_image', title: appName, description: appDescription },
+  twitter: {
+    card: 'summary_large_image',
+    title: appName,
+    description: appDescription,
+    images: [coverImage],
+  },
   robots: { index: true, follow: true },
 };
 
