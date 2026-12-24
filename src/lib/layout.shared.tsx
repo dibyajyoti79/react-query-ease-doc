@@ -1,10 +1,16 @@
 import type { BaseLayoutProps } from 'fumadocs-ui/layouts/shared';
+import { Logo } from '@/components/logo';
 import { appName, npmUrl, packageRepoUrl } from './shared';
 
 export function baseOptions(): BaseLayoutProps {
   return {
     nav: {
-      title: appName,
+      title: (
+        <>
+          <Logo className="size-6 shrink-0" />
+          {appName}
+        </>
+      ),
     },
     links: [
       { text: 'Docs', url: '/docs', active: 'nested-url' },
